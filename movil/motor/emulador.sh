@@ -1,5 +1,6 @@
 #!/bin/bash
-# Prueba la app en un Android simulado y deja el resultado en una carpeta. Uso: emulador.sh <apk> <mazo.dck> <carpeta del informe>
+# Prueba la app en un Android simulado y deja el resultado en una carpeta. Uso: emulador.sh <apk de pruebas> <mazo.dck> <carpeta del informe>
+# Con NORMAL=<apk normal> y ANTES=<apk publicado>, comprueba además que la nueva se instala encima de la anterior y se abre
 APK=$1 MAZO=$2 I=$3 P=es.cuartasilla.pruebas D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$I"; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"; FALLOS=0; export ANDROID_AVD_HOME=/tmp/avd; mkdir -p /tmp/avd
 foto() { adb exec-out screencap -p > "$I/$1.png"; }
 memoria() { adb shell dumpsys meminfo "$P:motor" | grep -E "Dalvik Heap|Native Heap|TOTAL PSS|TOTAL:" ; }
@@ -16,5 +17,12 @@ echo "== Partida jugada desde fuera"; adb forward tcp:36743 tcp:36743; adb shell
 timeout 520 python3 "$D/jugar.py" 36743 480 "$MAZO" || FALLOS=1; memoria; foto 2-motor
 echo "== Partida desde la propia app"; adb shell am force-stop "$P"; sleep 2; adb shell am start -W -n "$P/cuartasilla.movil.Principal" --es prueba ui; for n in 20 60 100; do sleep 30; foto "3-partida-$n"; done; memoria
 echo "== Botón Atrás"; adb shell input keyevent 4; sleep 4; foto 4-atras
+if [ -n "$NORMAL" ]; then
+  echo "== La versión normal, encima de la publicada"; N=es.cuartasilla.movil; adb shell am force-stop "$P"
+  adb install "$ANTES" && adb shell am start -W -n "$N/cuartasilla.movil.Principal" && sleep 10 && adb install -r "$NORMAL" || FALLOS=1
+  adb shell am start -W -n "$N/cuartasilla.movil.Principal"; sleep 15; foto 5-normal; adb shell dumpsys package "$N" | grep -m1 versionName
+  [ -n "$(adb shell pidof "$N")" ] || { echo "La versión normal no se queda abierta"; FALLOS=1; }
+fi
 echo "== Registro"; adb logcat -d -v time > "$I/logcat.txt"; grep -E "CuartaSilla|AndroidRuntime|FATAL|OutOfMemory|lowmemory.*cuartasilla|chromium.*CONSOLE" "$I/logcat.txt" | tail -60
+grep -q "FATAL EXCEPTION" "$I/logcat.txt" && grep -A3 "FATAL EXCEPTION" "$I/logcat.txt" | grep -q "Process: es.cuartasilla" && { echo "La app se ha cerrado con un error"; FALLOS=1; }
 adb emu kill >/dev/null 2>&1; exit $FALLOS

@@ -1,4 +1,5 @@
 # Compila, firma y publica la versión que indica App.java. Solo arranca a mano: Actions > Publicar versión > Run workflow.
+# Antes de publicar juega una partida en un Android simulado: si falla, no se publica nada.
 # Necesita el secreto FIRMA, con movil/firma.p12 en base64.
 name: Publicar versión
 on: workflow_dispatch
@@ -11,7 +12,7 @@ defaults:
 jobs:
   publicar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       FORGE: "2.0.16"
       GH_TOKEN: ${{ github.token }}
@@ -45,7 +46,19 @@ jobs:
         run: |
           ./construir.sh "$FORGE_JAR"
           mkdir -p /tmp/pruebas; javac -d /tmp/pruebas -cp "build:$FORGE_JAR" test/Pruebas.java; java -cp "build:/tmp/pruebas:$FORGE_JAR" cuartasilla.Pruebas "$FORGE_RES" | tail -3
-          ./movil/construir-apk.sh /tmp/sdk "$FORGE_RES"
+          python3 movil/motor/filtrar.py "$FORGE_JAR" /tmp/motor.jar; export MOTOR=/tmp/motor.jar
+          PRUEBAS=1 ./movil/construir-apk.sh /tmp/sdk "$FORGE_RES"; ./movil/construir-apk.sh /tmp/sdk "$FORGE_RES"; ls -la ./*.apk
+      - name: Probar la app en un Android simulado
+        run: |
+          mkdir -p /tmp/informe /tmp/antes; exec > >(tee -a /tmp/informe/registro.txt) 2>&1
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          gh release download --pattern CuartaSilla.apk --dir /tmp/antes
+          NORMAL="$PWD/CuartaSilla.apk" ANTES=/tmp/antes/CuartaSilla.apk ./movil/motor/emulador.sh "$PWD/CuartaSillaPruebas.apk" "$(ls "$FORGE_RES"/quest/commanderprecons/*.dck | sed -n 61p)" /tmp/informe
+      - name: Si la prueba falla, dejar el informe en Releases
+        if: failure()
+        run: |
+          [ -d /tmp/informe ] || exit 0; (cd /tmp && zip -qr informe.zip informe); gh release delete pruebas --cleanup-tag -y 2>/dev/null || true; sleep 3
+          gh release create pruebas /tmp/informe.zip --prerelease --target "$GITHUB_SHA" --title "Informe de una publicación fallida" --notes "La app no pasó la prueba y no se ha publicado nada. El detalle está en informe.zip."
       - name: Firmar y publicar
         run: ./publicar.sh "$(cat NOVEDADES.txt)" --subir
       - name: Borrar la clave

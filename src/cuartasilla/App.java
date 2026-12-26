@@ -14,7 +14,7 @@ import java.util.stream.*;
 
 /** Servidor local (solo accesible desde este ordenador) que sirve la interfaz y conecta con Forge. */
 public final class App {
-    static final String VERSION = "0.4.1"; static final int FORGE_PORT = 36743;
+    static final String VERSION = "0.5.0"; static final int FORGE_PORT = 36743;
     final Path home; final Forge forge; final String token; int port;
     volatile CardDb db; volatile Rules rules; volatile String loading = "", loadError = "";
     Map<String, Object> cfg = new LinkedHashMap<>();

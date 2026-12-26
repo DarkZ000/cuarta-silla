@@ -26,7 +26,7 @@ public final class Motor extends Service {
     private void estado(String s) { Log.i("CuartaSilla", s); try { File t = new File(getFilesDir(), "motor.tmp"); OutputStream o = new FileOutputStream(t); try { o.write(s.getBytes("UTF-8")); } finally { o.close(); } t.renameTo(new File(getFilesDir(), "motor.txt")); } catch (IOException ignored) { } }
     private void arranca(Intent i) {
         try {
-            long t = System.currentTimeMillis(); File f = new File(getFilesDir(), "forge"), hecho = new File(f, "version"), casa = new File(getFilesDir(), "motor"); casa.mkdirs(); long v = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            long t = System.currentTimeMillis(); File base = getNoBackupFilesDir(), f = new File(base, "forge"), hecho = new File(f, "version"), casa = new File(base, "motor"); casa.mkdirs(); long v = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
             if (!hecho.isFile() || hecho.lastModified() / 1000 != v / 1000) { borra(f); desempaqueta(f); new FileOutputStream(hecho).close(); hecho.setLastModified(v); } estado("Arrancando el motor"); Log.i("CuartaSilla", "datos listos en " + (System.currentTimeMillis() - t) + " ms; memoria máxima " + (Runtime.getRuntime().maxMemory() >> 20) + " MB");
             cuartasilla.Arranque.mesa(f.getPath(), casa.getPath(), 36743, i.getStringExtra("codigo"), i.getStringExtra("clave"), i.getIntExtra("rivales", 3)); Log.i("CuartaSilla", "motor listo en " + (System.currentTimeMillis() - t) + " ms"); estado("Motor listo");
         } catch (Throwable e) { Log.e("CuartaSilla", "El motor no arranca", e); estado("ERROR " + e); }

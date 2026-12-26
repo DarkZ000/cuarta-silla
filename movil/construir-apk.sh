@@ -12,13 +12,16 @@ mkdir -p "$T/x" "$T/a/web" "$T/c" "$T/d" "$T/f"
 javac --release 17 -d "$T/x" -cp "$RAIZ/cuarta-silla.jar" Exportar.java
 java -cp "$T/x:$RAIZ/cuarta-silla.jar" cuartasilla.Exportar "$RES" "$T/a/web/cartas.json"
 cp "$RAIZ/web/estilo.css" "$RAIZ/web/app.js" "$RAIZ/web/icono.svg" "$RAIZ/web/reglas.json" "$RAIZ/web/firma.pub" "$RAIZ"/web/*.woff2 "$T/a/web/"; cp web/index.html web/nucleo.js "$T/a/web/"; sed "s/%VERSION%/$V/" web/movil.js > "$T/a/web/movil.js"
-# Con MOTOR=<motor.jar de filtrar.py> se fabrica la versión de pruebas, que lleva dentro el motor de reglas
+# Con MOTOR=<motor.jar de filtrar.py> la app lleva dentro el motor de reglas. Con PRUEBAS=1 sale además como app aparte, para probarla
 M=AndroidManifest.xml; SALE="$RAIZ/CuartaSilla.apk"; cp -r java "$T/java"; cp -r res "$T/res"
 if [ -n "$MOTOR" ]; then
-  SALE="$RAIZ/CuartaSillaPruebas.apk"; M="$T/AndroidManifest.xml"; cp motor/android/*.java "$T/java/cuartasilla/movil/"
-  sed -e 's/package="es.cuartasilla.movil"/package="es.cuartasilla.pruebas"/' -e 's/<application /<application android:largeHeap="true" /' -e 's#</application>#<service android:name="cuartasilla.movil.Motor" android:process=":motor" android:exported="false"/></application>#' AndroidManifest.xml > "$M"
-  sed -i 's#>Cuarta Silla<#>Cuarta Silla Pruebas<#' "$T/res/values/valores.xml"; sed -i 's/#0c2620/#5a2a16/' "$T/res/values/valores.xml"
+  M="$T/AndroidManifest.xml"; cp motor/android/*.java "$T/java/cuartasilla/movil/"
+  sed -e 's/<application /<application android:largeHeap="true" /' -e 's#</application>#<service android:name="cuartasilla.movil.Motor" android:process=":motor" android:exported="false"/></application>#' AndroidManifest.xml > "$M"
   motor/compilar.sh "$MOTOR" "$T/m"; python3 motor/datos.py "$RES" "$T/a/datos.zip"; mkdir -p "$T/raiz"; cp -r "$RAIZ/web" "$T/raiz/web"
+fi
+if [ -n "$PRUEBAS" ]; then
+  SALE="$RAIZ/CuartaSillaPruebas.apk"; sed 's/package="es.cuartasilla.movil"/package="es.cuartasilla.pruebas"/' "$M" > "$T/pruebas.xml"; M="$T/pruebas.xml"
+  sed -i -e 's#>Cuarta Silla<#>Cuarta Silla Pruebas<#' -e 's/#0c2620/#5a2a16/' "$T/res/values/valores.xml"
 fi
 "$SDK/aapt2" compile --dir "$T/res" -o "$T/res.zip"
 "$SDK/aapt2" link -o "$T/base.apk" -I "$SDK/android.jar" --manifest "$M" -A "$T/a" --min-sdk-version 26 --target-sdk-version 34 --version-code "$N" --version-name "$V" "$T/res.zip"

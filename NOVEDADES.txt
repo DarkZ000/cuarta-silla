@@ -1,1 +1,1 @@
-Primera versión compilada y publicada desde GitHub. El juego no cambia: sirve para estrenar la actualización automática.
+La app de Android ya permite jugar contra bots en el propio móvil, sin ordenador ni conexión: está en Jugar. Por eso ahora ocupa más, unos 30 MB de descarga.

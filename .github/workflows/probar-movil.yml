@@ -34,7 +34,7 @@ jobs:
           ./construir.sh "$J"; python3 movil/motor/filtrar.py "$J" /tmp/motor.jar
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-26" >/dev/null 2>&1 || true
           ./movil/motor/compilar.sh /tmp/motor.jar /tmp/cl; python3 movil/motor/comprobar.py "$ANDROID_HOME/platforms/android-26/android.jar" /tmp/motor.jar /tmp/cl/mesa /tmp/cl/http > /tmp/informe/no-existe-en-android-8.txt || true
-          MOTOR=/tmp/motor.jar ./movil/construir-apk.sh /tmp/sdk "$R"; ls -la CuartaSillaPruebas.apk; rm -f movil/firma.p12
+          PRUEBAS=1 MOTOR=/tmp/motor.jar ./movil/construir-apk.sh /tmp/sdk "$R"; ls -la CuartaSillaPruebas.apk; rm -f movil/firma.p12
       - name: Probar en un Android simulado
         run: |
           exec > >(tee -a /tmp/informe/registro.txt) 2>&1

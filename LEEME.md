@@ -31,11 +31,15 @@ Sin Tailscale, quien crea la mesa tiene que abrir el puerto TCP 36743 en su rout
 
 ## Practicar contra bots
 
-En «Jugar», elige cuántos rivales quieres y pulsa «Jugar aquí»: la partida empieza sola y no necesita internet. Con «Jugar desde el móvil» se abre una mesa para que entres tú solo desde la app o el navegador del teléfono; el móvil y el ordenador tienen que estar en la misma wifi o en Tailscale.
+En «Jugar», elige cuántos rivales quieres y pulsa «Jugar aquí»: la partida empieza sola y no necesita internet.
+
+**En Android no hace falta ordenador:** en la app, pulsa «Jugar contra bots». Cada partida nueva tarda un poco en prepararse. Necesita un móvil con memoria suficiente; si le falta, la app avisa y vuelve a tus mazos.
+
+Con «Jugar desde el móvil» se abre una mesa para que entres tú solo desde la app o el navegador del teléfono; el móvil y el ordenador tienen que estar en la misma wifi o en Tailscale.
 
 ## Desde el móvil
 
-**Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla. La mesa la sigue creando alguien desde el ordenador, con el launcher 0.3.0 o posterior.
+**Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar con amigos, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla. La mesa la sigue creando alguien desde el ordenador, con el launcher 0.3.0 o posterior.
 
 **iPhone:** abre el enlace de la mesa en Safari y pega ahí tu mazo.
 
@@ -62,7 +66,7 @@ El launcher y la app buscan versiones nuevas al abrirse y las descargan solas. C
 
 `./construir.sh <jar de Forge 2.0.16>`, con un JDK 17 o posterior. El código está en `src` y la interfaz en `web`. La mesa está hecha para Forge 2.0.16: con otra versión hay que recompilar y probar.
 
-La app se fabrica con `movil/construir-apk.sh`, que explica qué herramientas necesita. Se firma con `movil/firma.p12`: guarda ese fichero y no lo publiques, porque sin él las versiones nuevas no se instalan encima de la anterior.
+La app se fabrica con `movil/construir-apk.sh`, que explica qué herramientas necesita. Para que lleve dentro el motor de reglas, prepáralo antes con `movil/motor/filtrar.py` e indícalo en `MOTOR`. Se firma con `movil/firma.p12`: guarda ese fichero y no lo publiques, porque sin él las versiones nuevas no se instalan encima de la anterior.
 
 ## Comprobar las reglas
 

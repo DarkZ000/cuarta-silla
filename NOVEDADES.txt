@@ -1,1 +1,1 @@
-Partidas más ágiles y claras: sonido al llegar tu turno, botón «Pasar hasta mi turno», flechas de ataques y objetivos, y un resumen de lo que ha pasado desde tu último turno. Los botones dicen lo que van a hacer y la mesa responde más rápido.
+Arreglado: las cartas se vuelven a ampliar después de mirar el cementerio o el exilio. En la sala de espera ya puedes elegir entre tus mazos guardados, y las listas que pegues se recuerdan en ese navegador.

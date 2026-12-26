@@ -139,6 +139,7 @@ public final class Mesa {
         List<Object> l = new ArrayList<>(); for (Asiento a : sillas) { Map<String, Object> s = new LinkedHashMap<>(); s.put("id", a.id); s.put("n", a.nombre); s.put("ia", a.ia); s.put("listo", a.listo); s.put("aqui", a.conectado()); s.put("anfitrion", a.anfitrion);
             if (a.mazo != null) { s.put("cmd", new ArrayList<>(a.mazo.commander.keySet())); s.put("ci", a.analisis.get("ci")); s.put("legal", a.analisis.get("legal")); s.put("bracket", a.analisis.get("bracket")); Card c = a.mazo.commander.isEmpty() ? null : db.find(a.mazo.commander.keySet().iterator().next()); if (c != null) { s.put("set", c.set); s.put("num", c.num); } if (a == yo) { s.put("mazo", a.mazo.name); s.put("pegas", a.analisis.get("issues")); s.put("sin", a.mazo.unknown); } }
             l.add(s); }
+        if (partida == null && !yo.mios.isEmpty()) { List<Object> t = new ArrayList<>(); for (Deck d : yo.mios) t.add(Map.of("n", d.name, "cmd", new ArrayList<>(d.commander.keySet()))); m.put("mios", t); }
         m.put("sillas", l); m.put("charla", new ArrayList<>(charla)); return m;
     }
 
@@ -146,7 +147,9 @@ public final class Mesa {
     static Object accion(Asiento a, Map<String, Object> b) throws Exception {
         String t = Json.str(b.get("tipo"));
         switch (t) {
-            case "mazo" -> { if (db == null) throw new No(409, "Aún estoy leyendo las cartas. Prueba en unos segundos."); if (partida != null) throw new No(409, "La partida ya ha empezado."); poner(a, b.containsKey("mazo") ? Deck.of(Json.obj(b.get("mazo"))) : Deck.parse(Json.str(b.get("lista")), db)); practicar(a); }
+            case "mazo" -> { if (db == null) throw new No(409, "Aún estoy leyendo las cartas. Prueba en unos segundos."); if (partida != null) throw new No(409, "La partida ya ha empezado."); int i = Json.num(b.get("mio"), -1); List<Deck> l = a.mios; if (b.containsKey("mio") && (i < 0 || i >= l.size())) throw new No(400, "Ese mazo ya no está en la lista.");
+                poner(a, b.containsKey("mio") ? Deck.of(l.get(i).json()) : b.containsKey("mazo") ? Deck.of(Json.obj(b.get("mazo"))) : Deck.parse(Json.str(b.get("lista")), db)); practicar(a); cambio(); return Map.of("ok", true, "cmd", new ArrayList<>(a.mazo.commander.keySet()), "ci", a.analisis.get("ci")); }
+            case "mazos" -> { List<Deck> l = new ArrayList<>(); for (Object o : Json.arr(b.get("l"))) if (l.size() < 60) l.add(Deck.of(Json.obj(o))); a.mios = List.copyOf(l); }
             case "comandante" -> { if (partida != null || a.mazo == null) throw new No(409, "Ahora no se puede."); Deck d = a.mazo; String n = Json.str(b.get("n")); if (!d.main.containsKey(n) || !db.find(n).canCommand) throw new No(400, "Esa carta no puede ser comandante."); d.main.computeIfPresent(n, (k, v) -> v > 1 ? v - 1 : null); d.commander.put(n, 1); poner(a, d); }
             case "listo" -> { if (a.mazo == null) throw new No(409, "Elige antes un mazo."); if (!Boolean.TRUE.equals(a.analisis.get("legal"))) throw new No(409, "Tu mazo todavía no es legal."); a.listo = Boolean.TRUE.equals(b.get("on")); }
             case "ia" -> { manda(a); if (partida != null) throw new No(409, "La partida ya ha empezado."); if (sillas.size() >= PLAZAS) throw new No(409, "La mesa está llena."); if (db == null || !fase.isEmpty()) throw new No(409, "El motor aún se está preparando."); robot(); }

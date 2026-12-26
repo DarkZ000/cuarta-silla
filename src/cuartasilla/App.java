@@ -14,7 +14,7 @@ import java.util.stream.*;
 
 /** Servidor local (solo accesible desde este ordenador) que sirve la interfaz y conecta con Forge. */
 public final class App {
-    static final String VERSION = "0.7.0"; static final int FORGE_PORT = 36743;
+    static final String VERSION = "0.7.1"; static final int FORGE_PORT = 36743;
     final Path home; final Forge forge; final String token; int port;
     volatile CardDb db; volatile Rules rules; volatile String loading = "", loadError = "";
     Map<String, Object> cfg = new LinkedHashMap<>();
@@ -150,18 +150,18 @@ public final class App {
             }
             case "POST mesa": {
                 Deck d = elegido(b); String n = nombre(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), 0, amigos.mio());
-                return json(Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d)));
+                return json(Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d, mios())));
             }
             case "POST practica": {
                 if (forge.mesaViva()) throw new Bad("Ya tienes una mesa abierta. Ciérrala antes de practicar."); boolean movil = Boolean.TRUE.equals(b.get("movil")); int r = Math.max(1, Math.min(5, Json.num(b.get("rivales"), 3)));
                 Deck d = movil ? null : elegido(b); String n = movil ? "" : nombre(); cards(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), movil ? -r : r, Amigos.nuevo(6));
-                return json(movil ? Map.of("movil", true) : Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d)));
+                return json(movil ? Map.of("movil", true) : Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d, mios())));
             }
             case "POST unirse": {
-                if (b.containsKey("amigo")) { String c = Json.str(b.get("amigo")); Deck d = elegido(b); String n = nombre(); return json(Map.of("url", Forge.sentarse("http://" + amigos.sitio(c), Map.of("codigo", c, "nombre", n), d))); }
+                if (b.containsKey("amigo")) { String c = Json.str(b.get("amigo")); Deck d = elegido(b); String n = nombre(); return json(Map.of("url", Forge.sentarse("http://" + amigos.sitio(c), Map.of("codigo", c, "nombre", n), d, mios()))); }
                 Matcher m = Amigos.ENLACE.matcher(Json.str(b.get("enlace")).trim()); if (!m.matches()) throw new Bad("Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD");
                 if (m.group(3) == null) throw new Bad("Al enlace le falta el código de la mesa. Pide que te lo pasen entero."); Deck d = elegido(b);
-                String s = m.group(1) + ":" + (m.group(2) == null ? Forge.PUERTO : Integer.parseInt(m.group(2))), u = Forge.sentarse("http://" + s, Map.of("codigo", m.group(3), "nombre", nombre()), d); cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); amigos.recuerda(s, m.group(3)); return json(Map.of("url", u));
+                String s = m.group(1) + ":" + (m.group(2) == null ? Forge.PUERTO : Integer.parseInt(m.group(2))), u = Forge.sentarse("http://" + s, Map.of("codigo", m.group(3), "nombre", nombre()), d, mios()); cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); amigos.recuerda(s, m.group(3)); return json(Map.of("url", u));
             }
             case "GET amigos": return json(q.containsKey("mira") ? amigos.mira(false) : amigos.lista());
             case "POST amigo": amigos.pon(Json.str(b.get("enlace")), Json.str(b.get("nombre")), Json.str(b.get("codigo"))); return json(amigos.mira(true));
@@ -182,6 +182,10 @@ public final class App {
         }
     }
 
+    /** Mis mazos listos para jugar, para cambiar de uno a otro sin salir de la mesa. */
+    private List<Object> mios() throws IOException {
+        List<Object> l = new ArrayList<>(); for (Object o : (Iterable<?>) decks()) { Map<String, Object> m = Json.obj(o); if (!Boolean.TRUE.equals(m.get("legal")) || l.size() >= 60) continue; Path p = deckFile(Json.str(m.get("file"))); l.add(Deck.fromForge(Files.readString(p), Comun.stem(p), cards()).json()); } return l;
+    }
     private Deck elegido(Map<String, Object> b) throws IOException {
         Path p = deckFile(Json.str(b.get("file"))); Deck d = Deck.fromForge(Files.readString(p), Comun.stem(p), cards());
         if (!Boolean.TRUE.equals(rules.analyze(d, db).get("legal"))) throw new Bad("El mazo «" + d.name + "» todavía no es legal. Ábrelo en Mazos para ver qué falta."); return d;

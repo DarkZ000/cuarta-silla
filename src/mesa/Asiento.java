@@ -21,7 +21,7 @@ import java.util.concurrent.*;
 
 /** Una silla de la mesa: su ficha de acceso, su mazo y, durante la partida, su puente con el motor. */
 final class Asiento {
-    final int id; final String ficha; volatile String nombre; volatile boolean ia, listo, anfitrion; volatile Deck mazo; volatile Map<String, Object> analisis;
+    final int id; final String ficha; volatile String nombre; volatile boolean ia, listo, anfitrion; volatile Deck mazo; volatile List<Deck> mios = List.of(); volatile Map<String, Object> analisis;
     volatile long visto = System.currentTimeMillis(); volatile Gui gui;
     volatile PlayerView yo; volatile boolean autopaso = true;
     final Set<PhaseType> paradasMias = EnumSet.of(PhaseType.MAIN1, PhaseType.COMBAT_DECLARE_BLOCKERS, PhaseType.MAIN2);

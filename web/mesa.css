@@ -95,3 +95,4 @@ body.mesa{display:block;overflow:hidden}
 .avisos{max-width:330px}.orden .bot{min-height:46px}
 @media(max-width:900px),(max-height:500px){.avisos{max-width:none}.mio .campo::before{display:none}.orden .bot:empty{display:none}.orden .bot{min-height:0}}
 .fases{flex:none}.log{scrollbar-gutter:stable}.defs button{padding:4px 8px;font-size:15px}
+.guardados{list-style:none;margin:6px 0 18px;padding:0;max-height:300px;overflow:auto;display:grid;gap:6px}.guardados li{display:flex;gap:6px;align-items:center}.guardados li>button:first-child{flex:1;min-width:0;text-align:left;display:grid;gap:1px;white-space:normal;padding:7px 12px}

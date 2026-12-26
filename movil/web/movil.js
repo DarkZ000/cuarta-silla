@@ -96,7 +96,8 @@ window.Movil = (() => {
     const m = enlace.trim().match(ENLACE); if (!m) throw new Error('Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD'); if (!m[3]) throw new Error('Al enlace le falta el código de la mesa. Pide que te lo pasen entero.');
     const d = mazo(f); if (!legal(d)) throw new Error(`El mazo «${d.name}» todavía no es legal. Ábrelo en Mazos para ver qué falta.`);
     const base = `http://${m[1]}:${m[2] || 36743}`, sitio = `${base}|${m[3]}|${nombre}`;
-    const sienta = async ficha => { for (let i = 0; ; i++) try { await mesa(base, 'accion', ficha, {tipo: 'mazo', mazo: d}); return; } catch (e) { if (e.message.includes('ya ha empezado')) return; if (!e.message.includes('leyendo') || i > 120) throw e; await new Promise(r => setTimeout(r, 500)); } };
+    const sienta = async ficha => { for (let i = 0; ; i++) try { await mesa(base, 'accion', ficha, {tipo: 'mazo', mazo: d}); break; } catch (e) { if (e.message.includes('ya ha empezado')) break; if (!e.message.includes('leyendo') || i > 120) throw e; await new Promise(r => setTimeout(r, 500)); }
+      /* El resto de mis mazos, para cambiar desde la propia mesa. Una mesa anterior no lo admite */ try { await mesa(base, 'accion', ficha, {tipo: 'mazos', l: Object.values(todos()).filter(legal).slice(0, 60)}); } catch (e) { if (e.c === 401) throw e; } };
     // Si Android cerró la app a media partida, la ficha guardada devuelve el sitio al momento
     let ficha = cfg.sitio === sitio ? cfg.ficha : ''; if (ficha) try { await sienta(ficha); } catch (e) { if (e.c !== 401) throw e; ficha = ''; }
     if (!ficha) { ficha = (await mesa(base, 'entrar', '', {codigo: m[3], nombre})).ficha; if (!ficha) throw new Error('En esa dirección no hay una mesa de Cuarta Silla.'); await sienta(ficha); await api('settings', {sitio, ficha}); }

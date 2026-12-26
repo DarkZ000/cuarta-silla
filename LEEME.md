@@ -43,6 +43,7 @@ Sin Tailscale, quien crea la mesa tiene que abrir el puerto TCP 36743 en su rout
 - Suena un aviso cuando te toca, y en el móvil también vibra. Se quita en **Opciones**.
 - Clic derecho, o mantener pulsado en el móvil: ver la carta en grande.
 - Si se te corta, vuelve a entrar con el mismo nombre.
+- En la sala de espera, **Cambiar de mazo** enseña tus mazos guardados. Si entras desde el launcher o la app, son los de allí. Si entras con el navegador, se recuerdan las listas que pegues en él.
 
 ## Practicar contra bots
 

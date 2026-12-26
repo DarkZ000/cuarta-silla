@@ -165,10 +165,12 @@ final class Forge {
         cerrarMesa(); throw new IOException("La mesa no ha podido abrirse. El detalle está en mesa-salida.log.");
     }
     /** Se sienta en una mesa (propia o ajena) con el mazo elegido y devuelve la dirección para el navegador. */
-    static String sentarse(String base, Map<String, Object> quien, Deck mazo) throws Exception {
+    static String sentarse(String base, Map<String, Object> quien, Deck mazo, List<Object> mios) throws Exception {
         Map<String, Object> r = pide(base + "/api/entrar", "", quien); String f = Json.str(r.get("ficha"));
         for (int i = 0; ; i++) try { pide(base + "/api/accion", f, Map.of("tipo", "mazo", "mazo", mazo.json())); break; }
             catch (App.Bad e) { if (e.getMessage().contains("ya ha empezado")) break; if (!e.getMessage().contains("leyendo") || i > 120) throw e; Thread.sleep(500); }
+        // El resto de sus mazos, para poder cambiar desde la propia mesa. Una mesa de una versión anterior no lo admite, y no pasa nada
+        try { pide(base + "/api/accion", f, Map.of("tipo", "mazos", "l", mios)); } catch (App.Bad e) { }
         return base + "/#f=" + f;
     }
     private static Map<String, Object> pide(String url, String ficha, Map<String, Object> b) throws Exception {

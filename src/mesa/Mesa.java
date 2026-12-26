@@ -73,10 +73,12 @@ public final class Mesa {
     static void atiende(HttpExchange x) throws IOException {
         int code = 200; String tipo = "application/json; charset=utf-8"; byte[] out;
         try {
+            // Lo que llega por el puente lo repite el launcher desde este mismo ordenador, con la dirección de quien lo pide
+            String puente = x.getRemoteAddress().getAddress().isLoopbackAddress() ? x.getRequestHeaders().getFirst("X-Puente") : null;
             String p = x.getRequestURI().getPath(); boolean post = x.getRequestMethod().equals("POST"); Map<String, String> q = Comun.query(x.getRequestURI().getRawQuery());
             if (p.startsWith("/api/")) {
                 Map<String, Object> b = post ? Json.obj(Json.parse(new String(Comun.hasta(x.getRequestBody(), 1_000_000), StandardCharsets.UTF_8))) : Map.of();
-                String quien = x.getRemoteAddress().getAddress().getHostAddress(); Object r;
+                String quien = puente == null ? x.getRemoteAddress().getAddress().getHostAddress() : "p " + puente; Object r;
                 if (p.equals("/api/entrar") && post) r = entrar(b, quien);
                 else if (p.equals("/api/hola") && post) r = hola(b, quien);
                 else {
@@ -85,7 +87,8 @@ public final class Mesa {
                 }
                 out = Json.write(r).getBytes(StandardCharsets.UTF_8);
             } else if (p.equals("/img")) {
-                silla(q.get("f")); try { out = imagenes.card(q); } catch (Imagenes.Luego e) { throw new No(503, e.getMessage()); } tipo = "image/jpeg"; if (out == null) { code = 404; out = new byte[0]; } else x.getResponseHeaders().set("Cache-Control", "private, max-age=604800");
+                silla(q.get("f")); if (puente != null) { String u; try { u = imagenes.enlace(q); } catch (Imagenes.Luego e) { throw new No(503, e.getMessage()); } if (u == null) throw new No(404, "No hay"); x.getResponseHeaders().set("Location", u); x.sendResponseHeaders(302, -1); x.close(); return; }
+                try { out = imagenes.card(q); } catch (Imagenes.Luego e) { throw new No(503, e.getMessage()); } tipo = "image/jpeg"; if (out == null) { code = 404; out = new byte[0]; } else x.getResponseHeaders().set("Cache-Control", "private, max-age=604800");
             } else {
                 String n = p.equals("/") ? "mesa.html" : p.substring(1); if (!n.matches("[A-Za-z0-9-]+\\.(html|css|js|woff2|svg)") || n.equals("index.html")) throw new No(404, "No existe");
                 out = res(n); tipo = n.endsWith("html") ? "text/html; charset=utf-8" : n.endsWith("css") ? "text/css; charset=utf-8" : n.endsWith("js") ? "text/javascript; charset=utf-8" : n.endsWith("svg") ? "image/svg+xml" : "font/woff2";
@@ -109,7 +112,7 @@ public final class Mesa {
         if (practica > 0) return Map.of(); long[] f = fallos.computeIfAbsent("hola " + quien, k -> new long[2]); long t = System.currentTimeMillis();
         synchronized (f) { if (t - f[1] > 60_000) { f[0] = 0; f[1] = t; } if (f[0] >= 20) throw new No(429, "Demasiados intentos. Espera un minuto."); if (!codigo.equalsIgnoreCase(Json.str(b.get("codigo")).trim())) { f[0]++; throw new Cambio(); } }
         Map<String, Object> m = new LinkedHashMap<>(); m.put("mesa", true); m.put("jugando", partida != null); m.put("plazas", PLAZAS); String jefe = ""; List<Object> l = new ArrayList<>(), ips = new ArrayList<>(); for (Asiento a : sillas) { l.add(a.nombre); if (a.anfitrion) jefe = a.nombre; }
-        try { for (Map<String, Object> d : Comun.direcciones()) ips.add(d.get("ip")); } catch (SocketException ignored) { } m.put("anfitrion", jefe); m.put("sillas", l); m.put("ips", ips); return m;
+        try { for (Map<String, Object> d : Comun.direcciones()) ips.add(d.get("ip")); } catch (SocketException ignored) { } m.put("anfitrion", jefe); m.put("sillas", l); m.put("ips", ips); String pu = System.getenv("MESA_PUENTE"); if (pu != null && !pu.isEmpty()) m.put("puente", pu); return m;
     }
     static synchronized Object entrar(Map<String, Object> b, String quien) {
         long[] f = fallos.computeIfAbsent(quien, k -> new long[2]); if (f[0] >= 12 && System.currentTimeMillis() - f[1] < 60_000) throw new No(429, "Demasiados intentos. Espera un minuto.");

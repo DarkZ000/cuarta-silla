@@ -1,0 +1,14 @@
+# El puente entre quien crea la mesa y sus amigos. Se publica con Actions > Poner en marcha el puente.
+name = "mesa"
+main = "puente.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]

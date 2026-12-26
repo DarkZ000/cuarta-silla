@@ -10,5 +10,6 @@ final class Imagenes {
     volatile Function<String, String> nombres = x -> null;
     Imagenes(Path dir) { }
     void adelanta(Collection<Card> cs) { }
+    String enlace(Map<String, String> q) throws Luego { return null; }
     byte[] card(Map<String, String> q) throws Luego { return null; }
 }

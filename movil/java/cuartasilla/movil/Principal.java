@@ -40,6 +40,8 @@ import org.json.JSONObject;
  * Solo «casa» puede llamar a la parte nativa; la mesa es una página de fuera y no recibe ningún permiso.
  */
 public final class Principal extends Activity {
+    /** Una mesa: en el ordenador de un amigo, o a través del puente de internet. */
+    private static final String SITIO = "(http://[A-Za-z0-9.-]+:\\d{1,5}|https://[A-Za-z0-9.-]+/[A-Z0-9]{6,12})/";
     private static final String CASA = "https://casa.cuartasilla/";
     private WebView casa, mesa; private FrameLayout marco; private Imagenes imagenes; private Actualiza actualiza; private boolean lista; private volatile String compartido = "";
     private ValueCallback<Uri[]> fichero; private final ExecutorService hilos = Executors.newCachedThreadPool();
@@ -111,7 +113,7 @@ public final class Principal extends Activity {
     private final class Mesa extends WebViewClient {
         private final String sitio; Mesa(Uri u) { sitio = u.getScheme() + "://" + u.getEncodedAuthority() + "/"; }
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-            Uri u = r.getUrl(); if (!u.toString().startsWith(sitio) || !"/img".equals(u.getPath())) return null;
+            Uri u = r.getUrl(); if (!u.toString().startsWith(sitio) || !String.valueOf(u.getPath()).endsWith("/img")) return null;
             // Las imágenes ya guardadas en el móvil no se piden al ordenador de quien crea la mesa
             if (sitio.startsWith("http://127.0.0.1:")) try { byte[] b = imagenes.carta(u.getQueryParameter("set"), u.getQueryParameter("num"), "1".equals(u.getQueryParameter("back"))); return b == null ? nada(404, "No hay") : foto(b); } catch (Exception e) { return nada(503, "Luego"); }
             byte[] b = imagenes.guardada(u.getQueryParameter("set"), u.getQueryParameter("num"), "1".equals(u.getQueryParameter("back"))); return b == null ? null : foto(b);
@@ -128,7 +130,7 @@ public final class Principal extends Activity {
         @JavascriptInterface public void pide(final int id, final String url, final String ficha, final String cuerpo) {
             hilos.execute(new Runnable() { @Override public void run() {
                 int c = 0; String t = ""; boolean post = cuerpo != null && !cuerpo.isEmpty();
-                try { if (post ? !url.matches("http://[A-Za-z0-9.-]+:\\d{1,5}/api/(entrar|accion|hola)") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, url.endsWith("/api/hola") ? 4000 : post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
+                try { if (post ? !url.matches(SITIO + "api/(entrar|accion|hola)") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, url.endsWith("/api/hola") ? 5000 : post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
                 contesta(id, c, t);
             } });
         }
@@ -139,7 +141,7 @@ public final class Principal extends Activity {
             hilos.execute(new Runnable() { @Override public void run() { try { actualiza.instala(new Actualiza.Fin() { @Override public void fin(int c, String t) { contesta(id, c, t); } }); } catch (Exception e) { contesta(id, 400, String.valueOf(e.getMessage())); } } });
         }
         @JavascriptInterface public void abreMesa(final String url) {
-            runOnUiThread(new Runnable() { @Override public void run() { if (!url.matches("http://[A-Za-z0-9.-]+:\\d{1,5}/.*")) return; if (mesa != null) quitaMesa(); mesa = pagina(); mesa.setWebViewClient(new Mesa(Uri.parse(url))); mesa.setWebChromeClient(new WebChromeClient()); mesa.loadUrl(url); verMesa(); } });
+            runOnUiThread(new Runnable() { @Override public void run() { if (!url.matches(SITIO + ".*")) return; if (mesa != null) quitaMesa(); mesa = pagina(); mesa.setWebViewClient(new Mesa(Uri.parse(url))); mesa.setWebChromeClient(new WebChromeClient()); mesa.loadUrl(url); verMesa(); } });
         }
         @JavascriptInterface public boolean llevaMotor() { return Principal.this.llevaMotor(); }
         @JavascriptInterface public void arrancaMotor(final String codigo, final String clave, final int rivales) {

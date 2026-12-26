@@ -11,11 +11,33 @@ const chico = () => matchMedia('(max-width:900px),(max-height:500px)').matches, 
 let rsel = 0, deAnt = 0;
 let F = '', S = null, P = null, modo = '', pregId = '', eleccion = [], minim = false, vistos = 0, avisos = [], ver = 0, zona = null;
 const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
-if (h.get('f')) { guarda.set('ficha', h.get('f')); history.replaceState(null, '', location.pathname + location.search); } F = guarda.get('ficha');
+/* Por el puente de internet la mesa está en /CÓDIGO/ y todo va por una sola conexión */
+const PUENTE = (/^\/([A-Z0-9]{6,12})\/$/.exec(location.pathname) || [])[1] || '', KF = 'ficha' + PUENTE;
+const tubo = {
+  ws: null, lista: null, n: 0, esp: new Map(),
+  abre() {
+    return this.lista ||= new Promise((ok, no) => {
+      const w = this.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + location.pathname + '_ws'), t = setTimeout(() => w.close(), 15000); w.binaryType = 'arraybuffer';
+      w.onopen = () => { clearTimeout(t); ok(w); }; w.onmessage = e => this.llega(e.data);
+      w.onclose = () => { clearTimeout(t); if (this.ws === w) { this.lista = this.ws = null; } no(new Error('No llego a la mesa. Puede que se haya cerrado.')); for (const [i, x] of [...this.esp]) if (x.w === w) { this.esp.delete(i); clearTimeout(x.t); x.no(new Error('Se ha cortado la conexión con la mesa.')); } };
+    });
+  },
+  async pide(o, b) {
+    const w = await this.abre(), i = ++this.n; return new Promise((ok, no) => { this.esp.set(i, {ok, no, w, t: setTimeout(() => { this.esp.delete(i); no(new Error('La mesa tarda demasiado en contestar.')); this.corta(w); }, 35000)}); w.send(JSON.stringify({i, o, f: F, b, z: typeof DecompressionStream === 'undefined' ? 0 : 1})); });
+  },
+  async llega(d) {
+    const v = new DataView(d), i = v.getUint32(0), x = this.esp.get(i); if (!x) return; this.esp.delete(i); clearTimeout(x.t); const c = v.getUint16(4), m = new Uint8Array(d, 8 + v.getUint8(7));
+    try { x.ok({ok: c === 200, status: c, j: JSON.parse(await (v.getUint8(6) ? new Response(new Blob([m]).stream().pipeThrough(new DecompressionStream('gzip'))) : new Response(m)).text())}); } catch { x.no(new Error('Respuesta ilegible de la mesa.')); }
+  },
+  corta(w = this.ws) { if (!w) return; w.close(); w.onclose?.(); w.onclose = null; }
+};
+/* Al volver de tener el móvil bloqueado, la conexión suele estar muerta aunque no lo parezca */
+let ido = 0; if (PUENTE) document.addEventListener('visibilitychange', () => { if (document.hidden) ido = Date.now(); else if (ido && Date.now() - ido > 20000) tubo.corta(); });
+if (h.get('f')) { guarda.set(KF, h.get('f')); history.replaceState(null, '', location.pathname + location.search); } F = guarda.get(KF);
 
 async function api(op, body) {
-  const r = await fetch('/api/' + op, body === undefined ? {headers: {'X-Ficha': F}} : {method: 'POST', headers: {'X-Ficha': F, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || 'Algo ha fallado.'); e.c = r.status; throw e; } return j;
+  const r = PUENTE ? await tubo.pide(op, body) : await fetch('api/' + op, body === undefined ? {headers: {'X-Ficha': F}} : {method: 'POST', headers: {'X-Ficha': F, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = PUENTE ? r.j : await r.json(); if (!r.ok) { const e = new Error(j.error || 'Algo ha fallado.'); e.c = r.status; throw e; } return j;
 }
 let avT; function aviso(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(avT); avT = setTimeout(() => a.classList.remove('on'), Math.max(2400, t.length * 60)); }
 const hacer = (tipo, x = {}) => api('accion', {tipo, ...x}).catch(e => aviso(e.message));
@@ -26,7 +48,7 @@ const txt = s => esc(limpio(s)).replace(/&lt;span\b.*?&gt;/g, '<span class="inac
 const plano = s => limpio(s).replace(/<[^>]*>/g, '');
 const pips = s => `<span class="pips">${(s ? [...s] : ['C']).map(c => `<i class="pip" title="${COL[c]}" style="background:var(--${c})"></i>`).join('')}</span>`;
 const cost = c => '<span class="pips">' + String(c || '').split(' ').filter(Boolean).map(t => { if (t === '//') return '<span>/</span>'; const cs = [...t].filter(x => 'WUBRG'.includes(x)); return `<i class="pip" style="font-style:normal;background:${cs.length > 1 ? `linear-gradient(135deg,var(--${cs[0]}) 50%,var(--${cs[1]}) 50%)` : `var(--${cs[0] || 'C'})`}">${esc(cs.length > 1 ? '' : t)}</i>`; }).join('') + '</span>';
-const img = c => c.set ? `/img?f=${F}&set=${encodeURIComponent(c.set)}&num=${encodeURIComponent(c.num)}${c.back ? '&back=1' : ''}` : '';
+const img = c => c.set ? `img?f=${F}&set=${encodeURIComponent(c.set)}&num=${encodeURIComponent(c.num)}${c.back ? '&back=1' : ''}` : '';
 /* Una imagen que falla se deja oculta (debajo está el texto) y se vuelve a pedir unas cuantas veces */
 const mal = new Set(), veces = {}; document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return; const s = i.getAttribute('src').replace(/&r=\d+$/, ''), n = veces[s] = (veces[s] || 0) + 1; i.style.visibility = 'hidden'; if (n > 12) { mal.add(s); i.remove(); return; } setTimeout(() => { if (i.isConnected) i.src = s + '&r=' + n; }, Math.min(8000, 700 * n)); }, true);
 document.addEventListener('load', e => { if (e.target.tagName === 'IMG') { e.target.style.visibility = ''; delete veces[e.target.getAttribute('src').replace(/&r=\d+$/, '')]; } }, true);
@@ -39,15 +61,15 @@ async function bucle() {
     try {
       const s = await api('estado?v=' + ver); if (falla) { aviso('Conexión recuperada.'); falla = 0; } ver = s.v; if (s.igual) continue; S = s; P = s.partida || null; pinta(); if (!P) { flechas(); $('.cartel')?.remove(); }
     } catch (e) {
-      if (e.c === 401) { F = ''; guarda.set('ficha', ''); break; }
+      if (e.c === 401) { F = ''; guarda.set(KF, ''); break; }
       if (++falla === 2) aviso('Sin conexión con la mesa. Reintentando…'); ver = 0; await new Promise(r => setTimeout(r, Math.min(4000, 500 * falla)));
     }
   } entrada();
 }
 function entrada() {
   modo = 'entrada'; raiz.innerHTML = `<div class="sala"><h1>Mesa de Commander</h1><p class="soft" style="font-size:19px;max-width:32em">Las reglas las lleva el ordenador. Tú solo necesitas este navegador y un mazo.</p>
-  <form><div><label for="en">Tu nombre</label><input id="en" required maxlength="24" autocomplete="nickname" value="${esc(guarda.get('nombre'))}"></div><div><label for="ec">Código de la mesa</label><input id="ec" required autocomplete="off" value="${esc(q.get('c') || '')}"></div><button class="main">Sentarme a la mesa</button><p class="soft small">Si se te ha cortado, entra con el mismo nombre y recuperas tu sitio.</p></form></div>`;
-  $('form').onsubmit = async e => { e.preventDefault(); try { const r = await api('entrar', {nombre: $('#en').value, codigo: $('#ec').value}); guarda.set('nombre', $('#en').value); F = r.ficha; guarda.set('ficha', F); ver = 0; bucle(); } catch (x) { aviso(x.message); } };
+  <form><div><label for="en">Tu nombre</label><input id="en" required maxlength="24" autocomplete="nickname" value="${esc(guarda.get('nombre'))}"></div><div><label for="ec">Código de la mesa</label><input id="ec" required autocomplete="off" value="${esc(q.get('c') || PUENTE)}"></div><button class="main">Sentarme a la mesa</button><p class="soft small">Si se te ha cortado, entra con el mismo nombre y recuperas tu sitio.</p></form></div>`;
+  $('form').onsubmit = async e => { e.preventDefault(); try { const r = await api('entrar', {nombre: $('#en').value, codigo: $('#ec').value}); guarda.set('nombre', $('#en').value); F = r.ficha; guarda.set(KF, F); ver = 0; bucle(); } catch (x) { aviso(x.message); } };
 }
 function pinta() { if (S.enPartida && P) tablero(); else sala(); }
 

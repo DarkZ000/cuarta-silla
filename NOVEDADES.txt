@@ -1,1 +1,1 @@
-Arreglado: las cartas se vuelven a ampliar después de mirar el cementerio o el exilio. En la sala de espera ya puedes elegir entre tus mazos guardados, y las listas que pegues se recuerdan en ese navegador.
+Jugar sin Tailscale: con un puente en internet, tus amigos entran desde cualquier sitio con un enlace fijo y sin instalar nada. Se activa en Ajustes, en el ordenador de quien crea las mesas. Tailscale y los enlaces de antes siguen funcionando.

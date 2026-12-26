@@ -1,0 +1,57 @@
+# Pone en marcha (o actualiza) el puente en Cloudflare. Solo arranca a mano: Actions > Poner en marcha el puente > Run workflow.
+# Si la clave no dice de qué cuenta es, hace falta además el secreto CUENTA con el Account ID.
+# Necesita dos secretos: CLOUDFLARE (clave de acceso con la plantilla «Edit Cloudflare Workers») y PUENTE (la clave que da el launcher en Ajustes).
+name: Poner en marcha el puente
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: puente
+defaults:
+  run:
+    shell: bash
+    working-directory: puente
+jobs:
+  puente:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Comprobar los secretos
+        env:
+          PUENTE: ${{ secrets.PUENTE }}
+          CUENTA: ${{ secrets.CUENTA }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta el secreto CLOUDFLARE. Está en Settings > Secrets and variables > Actions."; exit 1; }
+          [ "${#PUENTE}" -ge 12 ] || { echo "::error::Falta el secreto PUENTE. Cópialo del launcher: Ajustes > Jugar sin Tailscale > Copiar clave para GitHub."; exit 1; }
+          A=https://api.cloudflare.com/client/v4; pide() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          R=$(pide "$A/accounts"); if [ -n "$CUENTA" ]; then R=$(pide "$A/accounts/$CUENTA/workers/subdomain" | jq --arg c "$CUENTA" '{success: (.success or ([.errors[]?.code] | index(10007) != null)), result: [{id: $c}]}'); fi
+          [ "$(jq -r .success <<<"$R")" = true ] || { echo "::error::Cloudflare no acepta la clave. Crea otra con la plantilla «Edit Cloudflare Workers» y guárdala en el secreto CLOUDFLARE."; exit 1; }
+          N=$(jq '.result | length' <<<"$R"); [ "$N" != 0 ] || { echo "::error::La clave no dice de qué cuenta es. Copia el Account ID (en Cloudflare, menú de la cuenta > Copy account ID) y guárdalo como secreto CUENTA."; exit 1; }
+          [ "$N" = 1 ] || { echo "::error::La clave da acceso a $N cuentas de Cloudflare. Crea otra eligiendo solo la tuya en Account Resources."; exit 1; }
+          ID=$(jq -r '.result[0].id' <<<"$R"); echo "::add-mask::$ID"; echo "CLOUDFLARE_ACCOUNT_ID=$ID" >> "$GITHUB_ENV"
+          S=$(pide "$A/accounts/$ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$S" ]; then # cuenta recién creada: todavía no tiene dirección workers.dev
+            S="cuartasilla-$(openssl rand -hex 3)"; [ "$(pide -X PUT "$A/accounts/$ID/workers/subdomain" -d "{\"subdomain\":\"$S\"}" | jq -r .success)" = true ] || { echo "::error::No he podido crear la dirección. Entra una vez en dash.cloudflare.com > Workers y vuelve a probar."; exit 1; }
+          fi
+          echo "URL=https://mesa.$S.workers.dev" >> "$GITHUB_ENV"
+      - name: Publicar el puente
+        env:
+          PUENTE: ${{ secrets.PUENTE }}
+        run: |
+          npx --yes wrangler@4.177.0 deploy
+          printf '%s' "$PUENTE" | npx --yes wrangler@4.177.0 secret put PUENTE
+      - name: Comprobar que contesta
+        env:
+          PUENTE: ${{ secrets.PUENTE }}
+        run: |
+          for i in $(seq 1 36); do
+            if curl -sf --max-time 10 -H "X-Clave: $PUENTE" "$URL/_puente" | grep -q '"puente"'; then
+              printf '## El puente funciona\n\nCopia esta dirección y pégala en el launcher, en **Ajustes > Jugar sin Tailscale**:\n\n```\n%s\n```\n' "$URL" >> "$GITHUB_STEP_SUMMARY"; echo "::notice title=Dirección del puente::$URL"; exit 0
+            fi; sleep 5
+          done
+          echo "::error::El puente está publicado en $URL, pero todavía no contesta. Vuelve a probar en unos minutos."; exit 1

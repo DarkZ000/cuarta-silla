@@ -143,7 +143,7 @@ final class Forge {
 
     /** practica: rivales automáticos de una mesa de práctica; negativo si se va a jugar desde el móvil; 0, mesa normal. */
     int practica;
-    synchronized void abrirMesa(Rules rules, boolean forzar, int rivales, String suCodigo) throws Exception {
+    synchronized void abrirMesa(Rules rules, boolean forzar, int rivales, String suCodigo, String puente) throws Exception {
         if (mesaViva()) return;
         if (ocupado()) {
             List<ProcessHandle> l = huerfanas(); if (l.isEmpty()) throw new App.Bad("Otro programa está usando el puerto " + PUERTO + ". Si tienes Forge abierto con una partida en red, ciérralo y vuelve a intentarlo.");
@@ -159,7 +159,7 @@ final class Forge {
         for (String o : List.of("java.util", "java.lang", "java.text", "java.lang.reflect")) { cmd.add("--add-opens"); cmd.add("java.base/" + o + "=ALL-UNNAMED"); }
         cmd.addAll(List.of("-cp", self + File.pathSeparator + jar(dir), "cuartasilla.Mesa", dir.toString(), home.toString(), String.valueOf(PUERTO)));
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(motor.toFile()).redirectErrorStream(true).redirectOutput(home.resolve("mesa-salida.log").toFile());
-        pb.environment().put("MESA_CODIGO", codigo); pb.environment().put("MESA_CLAVE", clave); pb.environment().put("MESA_PRACTICA", String.valueOf(Math.abs(rivales))); pb.environment().put("APPDATA", motor.toString()); pb.environment().put("LOCALAPPDATA", motor.toString());
+        pb.environment().put("MESA_CODIGO", codigo); pb.environment().put("MESA_CLAVE", clave); pb.environment().put("MESA_PUENTE", puente); pb.environment().put("MESA_PRACTICA", String.valueOf(Math.abs(rivales))); pb.environment().put("APPDATA", motor.toString()); pb.environment().put("LOCALAPPDATA", motor.toString());
         practica = rivales; mesa = pb.start(); Files.writeString(home.resolve("mesa.pid"), mesa.pid() + " " + inicio(mesa.toHandle()));
         for (int i = 0; i < 80; i++) { if (!mesa.isAlive()) break; try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress("127.0.0.1", PUERTO), 300); Thread.sleep(150); if (mesa.isAlive()) return; } catch (IOException e) { Thread.sleep(250); } }
         cerrarMesa(); throw new IOException("La mesa no ha podido abrirse. El detalle está en mesa-salida.log.");

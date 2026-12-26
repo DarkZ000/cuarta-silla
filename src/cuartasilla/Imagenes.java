@@ -28,7 +28,11 @@ final class Imagenes {
     /** Nombre de la carta a partir de «edición/número», por si Scryfall no tiene esa edición. */
     volatile Function<String, String> nombres = x -> null;
 
-    Imagenes(Path dir) { this.dir = dir; Thread t = new Thread(this::lotes, "imagenes"); t.setDaemon(true); t.start(); }
+    /** Dónde está cada imagen en Scryfall, para que quien entra por el puente la baje de allí y no de este ordenador. */
+    private final Map<String, String> sitios = new ConcurrentHashMap<>();
+    private void apunta(Pedido p, String u) { if (u.equals(sitios.put(p.clave(), u))) return; synchronized (sitios) { try { Files.writeString(dir.resolve("direcciones.txt"), p.clave() + " " + u + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (java.io.IOException ignored) { } } }
+
+    Imagenes(Path dir) { this.dir = dir; try { for (String l : Files.readAllLines(dir.resolve("direcciones.txt"))) { int i = l.indexOf(' '); if (i > 0 && l.startsWith(CDN, i + 1)) sitios.put(l.substring(0, i), l.substring(i + 1)); } } catch (java.io.IOException | RuntimeException ignored) { } Thread t = new Thread(this::lotes, "imagenes"); t.setDaemon(true); t.start(); }
 
     HttpResponse<byte[]> get(URI u, int gap) throws Exception { return api(HttpRequest.newBuilder(u), gap); }
     private HttpResponse<byte[]> api(HttpRequest.Builder b, int gap) throws Exception {
@@ -60,6 +64,12 @@ final class Imagenes {
         Pedido p = lee(q); if (p == null) return null; Path f = dir.resolve(p.clave() + ".jpg");
         try { if (Files.exists(f)) return Files.readAllBytes(f); if (falta(p)) return null; /* Espera corta: el navegador solo abre seis conexiones a la vez y, si las ocupan imágenes, los clics se quedan en cola */ return pide(p).get(500, TimeUnit.MILLISECONDS); }
         catch (Exception e) { throw new Luego(); }
+    }
+
+    /** La dirección de la imagen en Scryfall; null si no hay. */
+    String enlace(Map<String, String> q) throws Luego {
+        Pedido p = lee(q); if (p == null) return null; String u = sitios.get(p.clave()); if (u != null) return u; if (falta(p)) return null;
+        try { pide(p).get(500, TimeUnit.MILLISECONDS); } catch (Exception e) { /* puede que ya se sepa la dirección aunque no haya terminado de bajar */ } u = sitios.get(p.clave()); if (u == null && !falta(p)) throw new Luego(); return u;
     }
 
     private void lotes() {
@@ -96,6 +106,7 @@ final class Imagenes {
             List<Object> caras = Json.arr(c.get("card_faces")); Map<String, Object> im = Json.obj(c.get("image_uris"));
             if (im.isEmpty() && caras.size() > (p.back ? 1 : 0)) im = Json.obj(Json.obj(caras.get(p.back ? 1 : 0)).get("image_uris")); else if (p.back) im = Map.of();
             String u = Json.str(im.get("normal")); if (!u.startsWith(CDN)) { nada(List.of(p)); continue; }
+            apunta(p, u); if (Files.exists(dir.resolve(p.clave() + ".jpg"))) { CompletableFuture<byte[]> f = curso.remove(p); if (f != null) f.complete(new byte[0]); continue; }
             enBajada.add(p); bajadas.execute(() -> baja(p, u));
         }
     }

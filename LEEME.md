@@ -25,7 +25,22 @@ El enlace de tus mesas es siempre el mismo, así que basta con pasarlo una vez.
 
 El aviso sale con el launcher o la app abiertos; con todo cerrado no llega ninguna notificación. Quien entra desde el navegador puede guardar el enlace en favoritos. Para que alguien deje de ver tus mesas, cambia el enlace en **Ajustes → Tu enlace** y pasa el nuevo a los demás. Todos necesitan la versión 0.6.0 o posterior.
 
-## Jugar desde casas distintas
+## Jugar sin Tailscale: el puente
+
+El puente es un pequeño servicio en internet, en una cuenta gratuita de Cloudflare. La partida sigue en el ordenador de quien crea la mesa; el puente solo pasa los mensajes. Lo pone en marcha una persona del grupo, una vez:
+
+1. Crea una cuenta gratuita en [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Abre [las claves de tu cuenta](https://dash.cloudflare.com/?to=/:account/api-tokens) y pulsa **Create Token**. Elige **Edit Cloudflare Workers** en el desplegable **Custom** de **Permission policies**, y limita la clave a tu cuenta.
+3. En GitHub, en **Settings → Secrets and variables → Actions**, guarda esa clave con el nombre `CLOUDFLARE`.
+4. En el launcher, **Ajustes → Jugar sin Tailscale → Copiar clave para GitHub**. Guárdala en el mismo sitio con el nombre `PUENTE`.
+5. En GitHub, **Actions → Poner en marcha el puente → Run workflow**. Al terminar enseña la dirección.
+6. Pega la dirección en el launcher y pulsa **Conectar**.
+
+Desde entonces, **Jugar → Copiar mi enlace** da un enlace que sirve desde cualquier sitio. Quien solo entra a jugar no tiene que hacer nada más. Si otra persona también va a crear mesas, pásale en privado **Ajustes → Copiar invitación**: lleva la clave.
+
+El plan gratuito tiene un cupo diario. Si se agotase, el puente dejaría de funcionar hasta el día siguiente, sin coste, y podríais seguir con Tailscale.
+
+## Jugar desde casas distintas con Tailscale
 
 Lo más sencillo es que todos instaléis [Tailscale](https://tailscale.com/download) y unáis los equipos a la misma red. La dirección aparece sola en **Jugar**.
 

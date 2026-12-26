@@ -81,7 +81,7 @@ public final class Mesa {
                 else if (p.equals("/api/hola") && post) r = hola(b, quien);
                 else {
                     Asiento a = silla(x.getRequestHeaders().getFirst("X-Ficha")); a.visto = System.currentTimeMillis();
-                    r = switch (p) { case "/api/estado" -> espera(a, Long.parseLong(q.getOrDefault("v", "0"))); case "/api/carta" -> detalle(a, q); case "/api/accion" -> { if (!post) throw new No(405, "Solo POST"); yield accion(a, b); } default -> throw new No(404, "No existe"); };
+                    r = switch (p) { case "/api/estado" -> espera(a, Long.parseLong(q.getOrDefault("v", "0"))); case "/api/carta" -> detalle(a, q); case "/api/resumen" -> Vista.resumen(a); case "/api/accion" -> { if (!post) throw new No(405, "Solo POST"); yield accion(a, b); } default -> throw new No(404, "No existe"); };
                 }
                 out = Json.write(r).getBytes(StandardCharsets.UTF_8);
             } else if (p.equals("/img")) {
@@ -165,7 +165,7 @@ public final class Mesa {
     private static List<Path> precons;
     static void robot() throws IOException {
         if (precons == null) try (Stream<Path> w = Files.walk(Paths.get(GuiBase.getInterface().getAssetsDir(), "res", "quest", "commanderprecons"))) { precons = w.filter(p -> p.toString().endsWith(".dck")).collect(Collectors.toList()); }
-        List<Path> l = new ArrayList<>(precons); Collections.shuffle(l); List<String> nombres = new ArrayList<>(List.of("Autómata Bruma", "Autómata Cobre", "Autómata Ámbar", "Autómata Sauce", "Autómata Ónice")); for (Asiento s : sillas) nombres.remove(s.nombre);
+        List<Path> l = new ArrayList<>(precons); Collections.shuffle(l); List<String> nombres = new ArrayList<>(List.of("Bot Bruma", "Bot Cobre", "Bot Ámbar", "Bot Sauce", "Bot Ónice")); for (Asiento s : sillas) nombres.remove(s.nombre);
         for (Path p : l) { Deck d = Deck.fromForge(Comun.texto(p), Comun.stem(p), db); Map<String, Object> an = reglas.analyze(d, db); if (!Boolean.TRUE.equals(an.get("legal"))) continue; Asiento a = new Asiento(++serie, "", nombres.get(0)); a.ia = true; a.mazo = d; a.analisis = an; a.listo = true; sillas.add(a); adelanta(d); return; }
         throw new No(500, "No encuentro mazos para la máquina.");
     }
@@ -200,7 +200,7 @@ public final class Mesa {
         }
         terminada = false; averia = ""; HostedMatch h = new HostedMatch(); partida = h;
         try { h.startMatch(GameType.Constructed, var, js, guis); } catch (RuntimeException e) { partida = null; e.printStackTrace(); throw new No(500, "El motor no ha podido empezar: " + e.getMessage()); }
-        for (Asiento a : sillas) if (!a.ia) a.manos.execute(() -> auto(a, a.autopaso));
+        for (Asiento a : sillas) if (!a.ia) a.manos.execute(() -> { a.preferencias(); auto(a, a.autopaso); });
     }
     static synchronized void otra() {
         if (partida == null) return; if (!terminada) for (Asiento a : sillas) if (a.gui != null) rendirse(a); HostedMatch h = partida; partida = null; for (Asiento a : sillas) { if (a.gui != null) a.gui.cerrar(); a.gui = null; a.yo = null; a.listo = a.ia; }
@@ -216,6 +216,7 @@ public final class Mesa {
             case "respuesta" -> { String id = Json.str(b.get("id")); for (Asiento.Pregunta p : g.preguntas) if (p.id.equals(id)) { p.r.complete(b.get("valor")); return; } return; }
             case "auto" -> { a.autopaso = Boolean.TRUE.equals(b.get("on")); a.manos.execute(() -> auto(a, a.autopaso)); return; }
             case "parada" -> { PhaseType f = PhaseType.valueOf(Json.str(b.get("fase"))); Set<PhaseType> s = Boolean.TRUE.equals(b.get("mia")) ? a.paradasMias : a.paradasRival; synchronized (s) { if (!s.remove(f)) s.add(f); } return; }
+            case "frena" -> { a.frena = Boolean.TRUE.equals(b.get("on")); a.manos.execute(a::preferencias); cambio(); return; }
             case "rendirse" -> { rendirse(a); return; }
             default -> { }
         }
@@ -225,6 +226,10 @@ public final class Mesa {
             case "carta" -> () -> { CardView c = busca(a, Json.num(b.get("id"), -1)); if (c != null) mando(a).selectCard(c, null, new Clic(Boolean.TRUE.equals(b.get("der")) ? 3 : 1)); };
             case "jugador" -> () -> { for (PlayerView p : g.getGameView().getPlayers()) if (p.getId() == Json.num(b.get("id"), -1)) mando(a).selectPlayer(p, new Clic(1)); };
             case "pila" -> () -> { for (StackItemView s : g.getGameView().getStack()) if (s.getId() == Json.num(b.get("id"), -1)) mando(a).selectStackItem(s); };
+            case "hastamiturno" -> () -> { a.hastaMiTurno(Boolean.TRUE.equals(b.get("on"))); cambio(); };
+            case "siempre" -> () -> { for (StackItemView s : g.getGameView().getStack()) if (s.getId() == Json.num(b.get("id"), -1)) { a.pasaSiempre(s, Boolean.TRUE.equals(b.get("on"))); break; } cambio(); };
+            case "disparo" -> () -> { a.disparo(Boolean.TRUE.equals(b.get("si"))); cambio(); };
+            case "olvida" -> () -> { a.olvida(); cambio(); };
             case "mana" -> () -> { int i = "WUBRG".indexOf(Json.str(b.get("c"))); mando(a).useMana(i < 0 ? (byte) forge.card.MagicColor.COLORLESS : (byte) (1 << i)); };
             default -> throw new No(400, "Acción desconocida.");
         };

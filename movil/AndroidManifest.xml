@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="es.cuartasilla.movil">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Aviso de turno -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Para actualizarse sola desde las publicaciones de GitHub -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>

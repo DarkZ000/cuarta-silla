@@ -12,6 +12,7 @@ import forge.game.spellability.*;
 import forge.gamemodes.match.*;
 import forge.interfaces.IGameController;
 import forge.item.*;
+import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.trackable.*;
 import forge.util.*;
@@ -30,6 +31,27 @@ final class Asiento {
     Asiento(int id, String ficha, String nombre) {
         this.id = id; this.ficha = ficha; this.nombre = nombre;
         manos = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "jugador-" + id); t.setDaemon(true); return t; });
+    }
+    // ---- menos pausas ----
+    /** Si mientras pasa hasta su turno quiere que se le pare también cuando un rival lance algo. */
+    volatile boolean frena;
+    private forge.player.PlayerControllerHuman motor() { Gui g = gui; return g != null && g.getGameController() instanceof forge.player.PlayerControllerHuman h ? h : null; }
+    boolean siempre(StackItemView s) { var h = motor(); return h != null && s.getKey() != null && h.getYieldController().shouldAutoYield(s.getKey()); }
+    String pasando() { var h = motor(); if (h == null) return ""; var y = h.getYieldController(); return y.getAutoPassUntilMarker() != null ? "turno" : y.autoPassUntilEndOfTurn() ? "fin" : ""; }
+    int siempres() { var h = motor(); if (h == null) return 0; int n = 0; for (String x : h.getYieldController().getAutoYields()) n++; for (var x : h.getYieldController().getAutoTriggers()) n++; return n; }
+    void preferencias() {
+        var h = motor(); if (h == null) return; var y = h.getYieldController();
+        y.setPref(FPref.YIELD_INTERRUPT_ON_ATTACKERS, "true"); y.setPref(FPref.YIELD_INTERRUPT_ON_TARGETING, "true"); y.setPref(FPref.YIELD_INTERRUPT_ON_MASS_REMOVAL, "true"); y.setPref(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL, String.valueOf(frena));
+    }
+    void hastaMiTurno(boolean on) {
+        var h = motor(); if (h == null || yo == null) return; if (!on) { h.getYieldController().clearActiveYieldAndDispatch(); return; }
+        h.applyYieldUpdate(new YieldUpdate.SetMarker(yo, PhaseType.UPKEEP, YieldController.isPriorityAtOrPastMarker(gui.getGameView(), yo, PhaseType.UPKEEP)));
+    }
+    void pasaSiempre(StackItemView s, boolean on) { var h = motor(); if (h != null && s.getKey() != null) h.setShouldAutoYield(s.getKey(), on, h.getYieldController().isAbilityScope()); }
+    void disparo(boolean si) { var h = motor(); StackItemView s = gui == null ? null : gui.disparo(); if (h != null && s != null) h.setTriggerDecision(s.getKey(), si ? forge.player.AutoYieldStore.TriggerDecision.ACCEPT : forge.player.AutoYieldStore.TriggerDecision.DECLINE, h.getYieldController().isAbilityScope()); }
+    void olvida() {
+        var h = motor(); if (h == null) return; var y = h.getYieldController(); List<String> l = new ArrayList<>(), d = new ArrayList<>(); y.getAutoYields().forEach(l::add); y.getAutoTriggers().forEach(e -> d.add(e.getKey()));
+        for (String k : l) y.setShouldAutoYield(k, false, y.isAbilityScope()); for (String k : d) y.setTriggerDecision(k, forge.player.AutoYieldStore.TriggerDecision.ASK, y.isAbilityScope());
     }
     boolean conectado() { return ia || System.currentTimeMillis() - visto < 40_000; }
 
@@ -51,6 +73,18 @@ final class Asiento {
         Object entrada() {
             if (!(getGameController() instanceof forge.player.PlayerControllerHuman h)) return null; var i = h.getInputQueue().getInput();
             return i == null || i instanceof forge.gamemodes.match.input.InputLockUI ? null : i;
+        }
+        /** Qué clase de decisión espera el motor, para que la mesa ponga nombres claros a los botones. */
+        String tipo() {
+            Object i = entrada(); if (i == null || i != entradaMsg) return ""; String n = i.getClass().getSimpleName();
+            return n.startsWith("InputPassPriority") ? "prioridad" : n.startsWith("InputAttack") ? "ataque" : n.startsWith("InputBlock") ? "bloqueo" : n.startsWith("InputPayMana") ? "pago" : n.startsWith("InputSelectTargets") ? "objetivo" : n.equals("InputConfirm") ? "confirma" : n.contains("Mulligan") ? "mulligan" : "elige";
+        }
+        /** La habilidad disparada opcional por la que se le está preguntando, o null. */
+        StackItemView disparo() { if (!tipo().equals("confirma") || a.yo == null) return null; StackItemView s = getGameView().peekStack(); return s != null && s.isOptionalTrigger() && a.yo.equals(s.getActivatingPlayer()) && s.getKey() != null ? s : null; }
+        volatile Map<String, Integer> vidasAntes; private boolean eraMio;
+        private void cambiaTurno() {
+            var v = getGameView(); if (a == null || a.yo == null || v == null || v.getPlayerTurn() == null) return; boolean mio = v.getPlayerTurn().equals(a.yo);
+            if (eraMio && !mio) { Map<String, Integer> m = new LinkedHashMap<>(); for (PlayerView p : v.getPlayers()) m.put(String.valueOf(p.getId()), p.getLife()); vidasAntes = m; } eraMio = mio;
         }
         boolean vigente() { Object i = entrada(); return i == entradaMsg; }
         /** Identifica lo que hay en pantalla: un clic tardío no puede contestar a la petición siguiente. */
@@ -76,7 +110,8 @@ final class Asiento {
         /** Frases que el motor trae solo en inglés. */
         static String traduce(String s) {
             int z = s.indexOf(": If a commander is in a graveyard or in exile"); if (z > 0) { var c = Mesa.db == null ? null : Mesa.db.find(s.substring(0, z)); return "¿Devuelves a " + (c == null || c.nameEs.isEmpty() ? s.substring(0, z) : c.nameEs) + " a la zona de mando?"; }
-            s = s.replaceAll("\\b(atacar|bloquear) a(?=\\p{Lu})", "$1 a ");
+            if (s.startsWith("Attack declaration invalid")) return "Ese ataque no vale. Seguramente alguna de tus criaturas está obligada a atacar, o a atacar a otro jugador. Prueba con «Atacar con todo».";
+            s = s.replace("(Haz clic en el retrato)", "Toca su nombre.").replaceAll("\\b(atacar|bloquear) a(?=\\p{Lu})", "$1 a ");
             if (!s.startsWith("You have multiple legendary")) return s; String q = "\n\nElige cuál se queda en la mesa. Las demás van al cementerio.";
             var m = java.util.regex.Pattern.compile("named \"([^\"]+)\"").matcher(s); if (!m.find()) return "Tienes varios permanentes legendarios con el mismo nombre." + q;
             var k = Mesa.db == null ? null : Mesa.db.find(m.group(1)); return "Tienes más de un permanente legendario llamado " + (k == null || k.nameEs.isEmpty() ? m.group(1) : k.nameEs) + "." + q;
@@ -107,7 +142,7 @@ final class Asiento {
             if (min == n && n == 1) return new OrderResult<>(all, false);
             return new OrderResult<>(elegir(t, top, min, max, all, min == n ? all : pre, true, null, ref), false);
         }
-        void avisa(String t, List<Object> cartas) { if (t == null || t.isBlank() || t.startsWith("La IA no puede jugar")) return; synchronized (Gui.class) { avisos.add(new Aviso(++serie, t, cartas)); while (avisos.size() > 12) avisos.poll(); } cambio(); }
+        void avisa(String t, List<Object> cartas) { if (t == null || t.isBlank() || t.startsWith("La IA no puede jugar")) return; String x = traduce(t); synchronized (Gui.class) { avisos.add(new Aviso(++serie, x, cartas)); while (avisos.size() > 12) avisos.poll(); } cambio(); }
 
         public boolean showConfirmDialog(String m, String t, String si, String no, boolean d) { return botones(m, t, List.of(si, no), d ? 0 : 1, null) == 0; }
         public int showOptionDialog(String m, String t, FSkinProp i, List<String> o, int d) { return botones(m, t, o, d, null); }
@@ -209,9 +244,9 @@ final class Asiento {
         public void setSelection(Selection s) { super.setSelection(s); cambio(); }
         public void message(String m, String t) { avisa(m, List.of()); }
         public void showErrorDialog(String m, String t) { avisa(m, List.of()); }
-        public void flashIncorrectAction() { avisa("Eso no se puede hacer ahora.", List.of()); }
+        public void flashIncorrectAction() { avisa("Ahora no se puede. Lo que brilla en dorado es lo que puedes usar.", List.of()); }
         public void notifyStackAddition(forge.game.event.GameEventSpellAbilityCast e) { cambio(); }
-        public void updatePhase(boolean s) { cambio(); } public void updateTurn(PlayerView p) { cambio(); } public void updateStack() { cambio(); } public void showCombat() { cambio(); }
+        public void updatePhase(boolean s) { cambio(); } public void updateTurn(PlayerView p) { cambiaTurno(); cambio(); } public void updateStack() { cambio(); } public void showCombat() { cambio(); }
         public void updateZones(Iterable<forge.player.PlayerZoneUpdate> z) { cambio(); } public void updateCards(Iterable<CardView> c) { cambio(); } public void refreshField() { cambio(); }
         public void updateLives(Iterable<PlayerView> l) { cambio(); } public void updateManaPool(Iterable<PlayerView> l) { cambio(); } public void updatePlayerControl() { cambio(); }
         protected void updateCurrentPlayer(PlayerView p) { cambio(); }

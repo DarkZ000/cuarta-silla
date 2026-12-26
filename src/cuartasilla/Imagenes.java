@@ -58,7 +58,7 @@ final class Imagenes {
     /** null si esa carta no tiene imagen; {@link Luego} si ha fallado algo pasajero. */
     byte[] card(Map<String, String> q) throws Luego {
         Pedido p = lee(q); if (p == null) return null; Path f = dir.resolve(p.clave() + ".jpg");
-        try { if (Files.exists(f)) return Files.readAllBytes(f); if (falta(p)) return null; return pide(p).get(25, TimeUnit.SECONDS); }
+        try { if (Files.exists(f)) return Files.readAllBytes(f); if (falta(p)) return null; /* Espera corta: el navegador solo abre seis conexiones a la vez y, si las ocupan imágenes, los clics se quedan en cola */ return pide(p).get(500, TimeUnit.MILLISECONDS); }
         catch (Exception e) { throw new Luego(); }
     }
 

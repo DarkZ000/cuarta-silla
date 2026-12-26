@@ -33,10 +33,15 @@ Sin Tailscale, quien crea la mesa tiene que abrir el puerto TCP 36743 en su rout
 
 ## En la mesa
 
-- Lo que puedes jugar o usar brilla en dorado. Lo que puedes elegir como objetivo brilla en azul.
-- Barra espaciadora: botón principal. Clic derecho: ver la carta en grande.
-- Para atacar a varios jugadores, pulsa antes el nombre del defensor y luego tus criaturas.
-- **Opciones** decide en qué fases se para la partida para que puedas actuar.
+- Lo que puedes jugar o usar brilla en dorado. Lo que te piden elegir brilla en azul.
+- El botón dorado dice siempre lo que va a pasar: «Ir al combate», «No bloquear», «Terminar turno». La barra espaciadora hace lo mismo.
+- **Pasar hasta mi turno** deja correr los turnos rivales. Solo se para si te atacan, te apuntan o alguien barre la mesa. Si llevas contrahechizos, activa en **Opciones** que se pare también cuando un rival lance algo.
+- **No pararme más con esta**, junto a una habilidad en la pila, evita que se te pregunte cada vez. En las opcionales puedes elegir «Sí, siempre» o «No, nunca». Todo se puede deshacer en **Opciones**.
+- Para atacar, elige abajo a quién y toca tus criaturas. Puedes repartirlas entre varios rivales.
+- Flechas rojas: ataques. Azules: bloqueos. Doradas: a qué apunta lo que hay en la pila.
+- **Qué ha pasado** resume los turnos desde el tuyo anterior.
+- Suena un aviso cuando te toca, y en el móvil también vibra. Se quita en **Opciones**.
+- Clic derecho, o mantener pulsado en el móvil: ver la carta en grande.
 - Si se te corta, vuelve a entrar con el mismo nombre.
 
 ## Practicar contra bots

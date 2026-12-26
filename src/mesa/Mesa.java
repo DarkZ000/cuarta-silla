@@ -53,9 +53,9 @@ public final class Mesa {
         // Si el launcher se cierra de golpe, la mesa se cierra también
         Thread v = new Thread(() -> { try { while (System.in.read() >= 0) { } } catch (IOException ignored) { } System.exit(0); }, "vigia"); v.setDaemon(true); if (!Boolean.getBoolean("mesa.suelta")) v.start();
         try {
-            db = CardDb.load(forge.resolve("res")); imagenes.nombres = db.porEdicion(); Path r = casa.resolve("reglas.json");
+            CardDb c = CardDb.load(forge.resolve("res")); imagenes.nombres = c.porEdicion(); Path r = casa.resolve("reglas.json");
             Map<String, Object> base = Json.obj(Json.parse(new String(res("reglas.json"), StandardCharsets.UTF_8))), prop = Files.exists(r) ? Json.obj(Json.parse(Comun.texto(r))) : Map.of();
-            reglas = Rules.load(Json.str(prop.get("fecha")).compareTo(Json.str(base.get("fecha"))) >= 0 ? prop : base, db.forgeBanned); cambio();
+            reglas = Rules.load(Json.str(prop.get("fecha")).compareTo(Json.str(base.get("fecha"))) >= 0 ? prop : base, c.forgeBanned); db = c; cambio(); // «db» al final: es lo que miran los demás para saber que ya se puede
             FModel.initialize(null, p -> {
                 for (FPref f : new FPref[]{FPref.UI_ENABLE_SOUNDS, FPref.UI_ENABLE_MUSIC, FPref.UI_RECORD_REPLAYS, FPref.UI_COIN_DICE_ANIMATION, FPref.UI_ENABLE_ONLINE_IMAGE_FETCHER, FPref.MATCH_AI_FLAT_MONTE_CARLO, FPref.UI_MANA_LOST_PROMPT, FPref.UI_SELECT_FROM_CARD_DISPLAYS}) p.setPref(f, false);
                 p.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true); p.setPref(FPref.UI_LANGUAGE, "es-ES"); p.setPref(FPref.UI_MATCHES_PER_GAME, "1"); p.setPref(FPref.UI_ALLOW_ORDER_GRAVEYARD_WHEN_NEEDED, ForgeConstants.GRAVEYARD_ORDERING_OWN_CARDS); p.setPref(FPref.PLAYER_NAME, "Mesa");

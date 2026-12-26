@@ -1,0 +1,7 @@
+# La clave de firma no se sube nunca
+*.p12
+*.jar
+*.apk
+/build/
+/pruebas/
+/publicacion/

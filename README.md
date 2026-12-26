@@ -1,0 +1,28 @@
+# Cuarta Silla
+
+Commander con tu grupo y con las reglas automáticas. Una persona crea la mesa en su ordenador y el resto entra desde el navegador, el launcher o la app de Android.
+
+- Editor de mazos con todas las cartas de Forge, en español e inglés. Importa de Archidekt, Moxfield, MTGO y Arena.
+- Partidas de 2 a 6 jugadores, con rivales automáticos si faltan personas.
+- Práctica contra bots sin conexión.
+- Se actualiza sola desde las publicaciones de este repositorio.
+
+## Descargar
+
+En [Releases](../../releases/latest):
+
+- **Ordenador (Linux, Windows, macOS):** `cuarta-silla.zip`. Necesita Java 17 o posterior.
+- **Android 8 o posterior:** `CuartaSilla.apk`. Hay que permitir la instalación de apps de origen desconocido.
+- **iPhone:** no hay app; se entra con el enlace de la mesa desde Safari.
+
+Las instrucciones completas están en [LEEME.md](LEEME.md).
+
+## Compilar
+
+`construir.sh` compila el launcher y `movil/construir-apk.sh`, la app. `publicar.sh` firma y prepara una versión.
+
+Las versiones van firmadas con una clave que no está en el repositorio. Si haces tu propia versión, crea la tuya, cambia `web/firma.pub` y la dirección del repositorio en los dos ficheros `Actualiza.java`.
+
+## Licencia
+
+GPL-3.0, igual que [Forge](https://github.com/Card-Forge/forge), el motor de reglas que utiliza. Proyecto personal sin relación con Wizards of the Coast. Las imágenes de cartas vienen de Scryfall.

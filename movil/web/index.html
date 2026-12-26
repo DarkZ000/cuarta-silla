@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Cuarta Silla</title><meta name="token" content=""><link rel="stylesheet" href="estilo.css"></head>
+<body class="movil">
+<header>
+  <a class="brand" href="#mazos" aria-label="Cuarta Silla"><img src="icono.svg" alt="" width="30" height="30"><b>Cuarta Silla</b></a>
+  <nav aria-label="Secciones"><a href="#mazos">Mazos</a><a href="#jugar">Jugar</a><a href="#ajustes">Ajustes</a></nav>
+  <p id="estado" role="status" hidden></p>
+</header>
+<main id="vista"></main>
+<aside id="carta" hidden></aside>
+<dialog id="dialogo"></dialog>
+<div id="aviso" role="status"></div>
+<script src="nucleo.js"></script><script src="movil.js"></script><script src="app.js"></script>
+</body></html>

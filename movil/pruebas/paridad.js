@@ -1,0 +1,16 @@
+// node paridad.js casos <carpeta de .dck> <casos.json>   |   node paridad.js compara <cartas.json> <reglas.json> <casos.json> <referencia.json>
+const fs = require('fs'), N = require('../web/nucleo.js'), [, , op, ...a] = process.argv;
+if (op === 'casos') {
+  const l = []; for (const f of fs.readdirSync(a[0])) if (f.endsWith('.dck')) l.push({op: 'mazo', t: fs.readFileSync(a[0] + '/' + f, 'utf8')});
+  const base = fs.readFileSync(a[0] + '/' + fs.readdirSync(a[0]).filter(x => x.endsWith('.dck'))[7], 'utf8'), n = [...base.matchAll(/^(\d+) ([^|\n]+)/gm)].map(m => m[0]);
+  l.push({op: 'mazo', t: n.join('\n')}, {op: 'mazo', t: n.slice(1).join('\n') + '\n\n' + n[0]}, {op: 'mazo', t: 'Commander\n1 Tymna the Weaver\n1 Thrasios, Triton Hero\n\nDeck\n30 Island\n1 Sol Ring (CMM) 410 *F* [Ramp]\n1x Cultivate #tag\n1 Contramágico\n1 Lightnig Bolt\n1 Fire // Ice\n1 Fire/Ice\n1 Wear // Tear\n4 Relentless Rats\n1 Griselbrand\n1 Golos, Tireless Pilgrim\nSB: 1 Lurrus of the Dream-Den\nMaybeboard\n1 Opt'},
+    {op: 'mazo', t: '<Deck><Cards CatID="1" Quantity="1" Sideboard="true" Name="Atraxa, Praetors&apos; Voice" /><Cards CatID="2" Quantity="35" Sideboard="false" Name="Forest"/></Deck>'}, {op: 'mazo', t: '1 Kenrith, the Returned King *CMDR*\n98 Plains\nCreatures (3)\n1 Æther Vial\n2 Juzám Djinn\n1 Lim-Dûl\'s Vault\n1 xyzzy'}, {op: 'mazo', t: '1 Miku, the Renowned\n1 Dorothea, Vengeful Victim\n1 Malakir Rebirth\n1 Delver of Secrets\n60 Persistent Petitioners\n1 Lutri, the Spellchaser'}, {op: 'mazo', t: 'constructor\n1 __proto__\n1 Sol Ring'});
+  for (const q of [{}, {q: 'dragon'}, {q: 'sol ring'}, {q: 'relámpago'}, {q: 'roba dos cartas'}, {q: 'draw two cards', ci: 'UB'}, {q: 'destroy target creature', type: 'Instant', cmc: '2'}, {commander: '1', q: 'atrax'}, {commander: '1', ci: 'W'}, {type: 'Land', ci: ''}, {cmc: '7+', type: 'Artifact'}, {q: '  '}, {q: '???'}, {q: 'Jötun'}, {q: 'vuela arrolla'}, {q: 'æther'}, {type: 'Battle'}, {q: "l'"}]) l.push({op: 'busca', q});
+  for (const t of ['Fire', 'Ice', 'fire//ice', 'Isla', 'Delver of Secrets', 'Insectile Aberration', 'Godzilla, King of the Monsters', 'nada de nada', 'Brazen Borrower', 'Petty Theft', 'Ifh-Bíff Efreet', 'Contramágico', 'Bruja del faro']) l.push({op: 'carta', t}); fs.writeFileSync(a[1], JSON.stringify(l));
+} else {
+  const lee = f => JSON.parse(fs.readFileSync(f, 'utf8')); let t = Date.now(); N.carga(lee(a[0]), lee(a[1])); console.log('carga', Date.now() - t, 'ms'); const cs = lee(a[2]), ref = lee(a[3]); let mal = 0;
+  const orden = o => Array.isArray(o) ? o.map(orden) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, orden(o[k])])) : o;
+  cs.forEach((c, i) => { let v; if (c.op === 'mazo') { v = N.parse(c.t); v.an = N.analyze(v); } else if (c.op === 'busca') v = N.search(c.q).map(x => x.name); else { const x = N.find(c.t); v = x ? N.json(x, true) : ''; ref[i] = ref[i] && JSON.parse(ref[i]); }
+    const x = JSON.stringify(orden(v)), y = JSON.stringify(orden(ref[i])); if (x !== y) { mal++; let k = 0; while (x[k] === y[k]) k++; console.log('DISTINTO', JSON.stringify(c).slice(0, 90), '\n  app ', x.slice(Math.max(0, k - 80), k + 80), '\n  pc  ', y.slice(Math.max(0, k - 80), k + 80)); } });
+  console.log(cs.length - mal, 'iguales,', mal, 'distintos'); process.exit(mal ? 1 : 0);
+}

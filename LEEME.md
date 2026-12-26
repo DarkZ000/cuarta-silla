@@ -1,0 +1,79 @@
+# Cuarta Silla
+
+Commander para jugar con tu grupo, con las reglas automáticas. Quien crea la mesa usa el launcher; los demás entran con un enlace en el navegador.
+
+## Empezar (quien crea la mesa)
+
+1. Instala Java 17 o posterior.
+   - Arch: `sudo pacman -S jre-openjdk`
+   - Windows y macOS: https://adoptium.net
+2. Descomprime esta carpeta donde quieras.
+3. Abre `cuarta-silla.sh` (Linux y macOS) o `cuarta-silla.bat` (Windows). Se abre en el navegador.
+4. Pulsa **Instalar Forge**: son unos 290 MB y solo se descarga una vez. Es el motor de reglas y trabaja por debajo.
+5. Importa un mazo y pulsa **Jugar → Crear mesa**.
+6. Copia el enlace y pásalo.
+
+Tus amigos no instalan nada: abren el enlace, escriben su nombre y pegan su lista. Si también usan el launcher, pueden pegar el enlace en **Unirse** y entrar con sus mazos guardados.
+
+## Jugar desde casas distintas
+
+Lo más sencillo es que todos instaléis [Tailscale](https://tailscale.com/download) y unáis los equipos a la misma red. La dirección aparece sola en **Jugar**.
+
+Sin Tailscale, quien crea la mesa tiene que abrir el puerto TCP 36743 en su router y en su cortafuegos. En ese caso la conexión no va cifrada.
+
+## En la mesa
+
+- Lo que puedes jugar o usar brilla en dorado. Lo que puedes elegir como objetivo brilla en azul.
+- Barra espaciadora: botón principal. Clic derecho: ver la carta en grande.
+- Para atacar a varios jugadores, pulsa antes el nombre del defensor y luego tus criaturas.
+- **Opciones** decide en qué fases se para la partida para que puedas actuar.
+- Si se te corta, vuelve a entrar con el mismo nombre.
+
+## Practicar contra bots
+
+En «Jugar», elige cuántos rivales quieres y pulsa «Jugar aquí»: la partida empieza sola y no necesita internet. Con «Jugar desde el móvil» se abre una mesa para que entres tú solo desde la app o el navegador del teléfono; el móvil y el ordenador tienen que estar en la misma wifi o en Tailscale.
+
+## Desde el móvil
+
+**Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla. La mesa la sigue creando alguien desde el ordenador, con el launcher 0.3.0 o posterior.
+
+**iPhone:** abre el enlace de la mesa en Safari y pega ahí tu mazo.
+
+Fuera de casa, activa Tailscale en el móvil antes de unirte. Mantén pulsada una carta para verla en grande. El botón Atrás vuelve a tus mazos sin abandonar la partida.
+
+## Actualizaciones
+
+El launcher y la app buscan versiones nuevas al abrirse y las descargan solas. Cuando hay una lista, aparece un aviso en **Mazos** y en **Ajustes**. En el ordenador también se pone sola la próxima vez que lo abras; en Android pulsa **Instalar**. Puedes desactivarlo en **Ajustes → Actualizaciones**. Solo se aceptan versiones firmadas con la clave del proyecto.
+
+## Dónde se guarda todo
+
+- Mazos: `~/.forge/decks/commander` en Linux, la misma carpeta que usa Forge.
+- Ajustes, imágenes, mazos borrados y registros: `~/.local/share/cuarta-silla` en Linux, `%LOCALAPPDATA%\CuartaSilla` en Windows.
+
+## Si algo falla
+
+- Has cerrado la pestaña a media partida: vuelve a abrir el launcher, entra en **Jugar** y pulsa **Entrar en mi mesa**.
+- Quieres cerrarlo todo: **Ajustes → Cerrar Cuarta Silla**. Cerrar la pestaña no lo apaga.
+- La mesa no se abre o se para: mira `mesa-salida.log` en la carpeta de ajustes.
+- Un amigo no puede entrar: comprobad que estáis en la misma red privada y que el cortafuegos permite el puerto 36743.
+- Quien crea la mesa es el servidor: si cierra el launcher, se acaba la partida.
+
+## Compilar
+
+`./construir.sh <jar de Forge 2.0.16>`, con un JDK 17 o posterior. El código está en `src` y la interfaz en `web`. La mesa está hecha para Forge 2.0.16: con otra versión hay que recompilar y probar.
+
+La app se fabrica con `movil/construir-apk.sh`, que explica qué herramientas necesita. Se firma con `movil/firma.p12`: guarda ese fichero y no lo publiques, porque sin él las versiones nuevas no se instalan encima de la anterior.
+
+## Comprobar las reglas
+
+`test/Reglas.java` y `test/Casos.java` montan situaciones concretas y las juegan con los mismos clics y preguntas que la mesa. Cada prueba lleva el número de la regla que comprueba. Con el proyecto ya compilado:
+
+```
+mkdir -p pruebas
+javac -d pruebas -cp build:<jar de Forge> test/Reglas.java test/Casos.java
+MESA_CODIGO=abcd MESA_CLAVE=jefe java -Dmesa.suelta=true --add-opens java.base/java.util=ALL-UNNAMED -cp build:pruebas:<jar de Forge> cuartasilla.Reglas <carpeta de Forge>
+```
+
+## Licencias
+
+Cuarta Silla usa el motor de [Forge](https://github.com/Card-Forge/forge) y se distribuye con su misma licencia, GPL-3.0 (`LICENSE`). Las fuentes son Alegreya y Alegreya Sans (OFL). Las imágenes de cartas vienen de Scryfall. Proyecto personal sin relación con Wizards of the Coast.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="es.cuartasilla.movil">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Para actualizarse sola desde las publicaciones de GitHub -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+    <!-- Las mesas son servidores caseros sin certificado: por eso se permite http -->
+    <application android:label="@string/app" android:icon="@mipmap/icono" android:theme="@style/Tema" android:usesCleartextTraffic="true" android:allowBackup="true" android:hardwareAccelerated="true">
+        <activity android:name="cuartasilla.movil.Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+        </activity>
+    </application>
+</manifest>

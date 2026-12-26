@@ -81,7 +81,7 @@ public final class App {
             String host = x.getRequestHeaders().getFirst("Host");
             if (host == null || !host.equals("127.0.0.1:" + port) && !host.equals("localhost:" + port)) r = new Reply(403, "text/plain", "No permitido".getBytes());
             else {
-                String path = x.getRequestURI().getPath(); Map<String, String> q = query(x.getRequestURI().getRawQuery());
+                String path = x.getRequestURI().getPath(); Map<String, String> q = Comun.query(x.getRequestURI().getRawQuery());
                 if (path.startsWith("/api/")) {
                     if (!token.equals(x.getRequestHeaders().getFirst("X-Token"))) r = new Reply(403, "text/plain", "No permitido".getBytes());
                     else {
@@ -103,12 +103,6 @@ public final class App {
     static String friendly(Exception e) {
         if (e instanceof ConnectException || e instanceof UnknownHostException || e instanceof HttpTimeoutException) return "No hay conexión con el servidor. Comprueba tu conexión a internet.";
         return e.getMessage() == null ? e.toString() : e.getMessage();
-    }
-    static int entero(String s) { try { return s == null ? 0 : Integer.parseInt(s.trim()); } catch (NumberFormatException e) { return 0; } }
-    static Map<String, String> query(String raw) {
-        Map<String, String> m = new HashMap<>(); if (raw == null) return m;
-        for (String p : raw.split("&")) { int e = p.indexOf('='); if (e > 0) m.put(URLDecoder.decode(p.substring(0, e), StandardCharsets.UTF_8), URLDecoder.decode(p.substring(e + 1), StandardCharsets.UTF_8)); }
-        return m;
     }
     Reply file(String path) throws IOException {
         if (path.equals("/")) return new Reply(200, "text/html; charset=utf-8", new String(res("index.html"), StandardCharsets.UTF_8).replace("%TOKEN%", token).getBytes(StandardCharsets.UTF_8));
@@ -145,13 +139,13 @@ public final class App {
                 Map<String, Object> m = c.json(true); m.put("gc", rules.gameChangers.contains(CardDb.key(c.front))); m.put("banned", rules.banned.contains(c.nameKey)); return json(m);
             }
             case "GET decks": return json(decks());
-            case "GET deck": { Path p = deckFile(q.get("file")); Map<String, Object> m = Deck.fromForge(Files.readString(p), stem(p), cards()).json(); m.put("file", p.getFileName().toString()); return json(m); }
+            case "GET deck": { Path p = deckFile(q.get("file")); Map<String, Object> m = Deck.fromForge(Files.readString(p), Comun.stem(p), cards()).json(); m.put("file", p.getFileName().toString()); return json(m); }
             case "POST deck": return json(save(b));
             case "POST delete": { Path p = deckFile(Json.str(b.get("file"))); Files.move(p, home.resolve("papelera").resolve(System.currentTimeMillis() + "-" + p.getFileName())); return json(decks()); }
             case "POST analyze": return json(rules.analyze(Deck.of(b), cards()));
             case "POST import": return json(importDeck(Json.str(b.get("text")).trim(), Json.str(b.get("name"))));
             case "POST play": {
-                String f = Json.str(b.get("file")), name = f.isEmpty() ? "" : Deck.fromForge(Files.readString(deckFile(f)), stem(deckFile(f)), cards()).name;
+                String f = Json.str(b.get("file")), name = f.isEmpty() ? "" : Deck.fromForge(Files.readString(deckFile(f)), Comun.stem(deckFile(f)), cards()).name;
                 forge.play(Json.str(cfg.get("player")), name, Boolean.TRUE.equals(b.get("host")), db == null ? Rules.load(rulesJson(), List.of()) : rules); return json(status());
             }
             case "POST mesa": {
@@ -184,7 +178,7 @@ public final class App {
     }
 
     private Deck elegido(Map<String, Object> b) throws IOException {
-        Path p = deckFile(Json.str(b.get("file"))); Deck d = Deck.fromForge(Files.readString(p), stem(p), cards());
+        Path p = deckFile(Json.str(b.get("file"))); Deck d = Deck.fromForge(Files.readString(p), Comun.stem(p), cards());
         if (!Boolean.TRUE.equals(rules.analyze(d, db).get("legal"))) throw new Bad("El mazo «" + d.name + "» todavía no es legal. Ábrelo en Mazos para ver qué falta."); return d;
     }
     private String nombre() { String n = Json.str(cfg.get("player")); if (n.isBlank()) throw new Bad("Escribe tu nombre: sirve para recuperar tu sitio si te desconectas."); return n; }
@@ -199,7 +193,6 @@ public final class App {
         return m;
     }
 
-    static String stem(Path p) { return p.getFileName().toString().replaceAll("\\.dck$", ""); }
     Path deckFile(String n) {
         if (n == null || n.isBlank() || n.contains("/") || n.contains("\\") || n.contains("..") && !n.endsWith(".dck") || !n.endsWith(".dck")) throw new Bad("Mazo no válido.");
         Path p = forge.decks().resolve(n).normalize(); if (!p.getParent().equals(forge.decks().normalize()) || !Files.isRegularFile(p)) throw new Bad("No encuentro ese mazo."); return p;
@@ -208,7 +201,7 @@ public final class App {
         List<Map<String, Object>> l = new ArrayList<>(); Path d = forge.decks(); if (!Files.isDirectory(d) || db == null) return l;
         List<Path> fs; try (Stream<Path> s = Files.list(d)) { fs = s.filter(p -> p.toString().endsWith(".dck")).sorted().toList(); }
         for (Path p : fs) try {
-            Deck k = Deck.fromForge(Files.readString(p), stem(p), db); Map<String, Object> a = rules.analyze(k, db);
+            Deck k = Deck.fromForge(Files.readString(p), Comun.stem(p), db); Map<String, Object> a = rules.analyze(k, db);
             Card c = k.commander.isEmpty() ? null : db.find(k.commander.keySet().iterator().next());
             Map<String, Object> m = new LinkedHashMap<>(); m.put("file", p.getFileName().toString()); m.put("name", k.name); m.put("commander", new ArrayList<>(k.commander.keySet()));
             m.put("ci", a.get("ci")); m.put("total", a.get("total")); m.put("legal", a.get("legal")); m.put("bracket", a.get("bracket")); m.put("set", c == null ? "" : c.set); m.put("num", c == null ? "" : c.num); l.add(m);

@@ -183,7 +183,7 @@ final class Asiento {
             // Sin clic es el motor quien pone algo en la pila (disparadas, copias, efectos que lanzan): no se filtra, o se perdería
             if (e == null) { if (ab.size() == 1) return ab.get(0); List<SpellAbilityView> r = elegir("Elige cómo jugar " + h.getName(), "", 0, 1, ab, null, false, conCoste(ab), h); return r.isEmpty() ? null : r.get(0); }
             if (ab.size() == 1 && !ab.get(0).promptIfOnlyPossibleAbility()) return ab.get(0).canPlay() ? ab.get(0) : null;
-            List<SpellAbilityView> ok = ab.stream().filter(SpellAbilityView::canPlay).toList(); if (ok.isEmpty()) return null;
+            List<SpellAbilityView> ok = ab.stream().filter(SpellAbilityView::canPlay).collect(java.util.stream.Collectors.toList()); if (ok.isEmpty()) return null;
             List<SpellAbilityView> r = elegir("¿Qué quieres hacer con " + h.getName() + "?", "", 0, 1, ok, null, false, conCoste(ok), h); return r.isEmpty() ? null : r.get(0);
         }
         public GameEntityView chooseSingleEntityForEffect(String t, List<? extends GameEntityView> o, DelayedReveal d, boolean opt) {

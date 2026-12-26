@@ -35,12 +35,12 @@ final class CardDb {
             try (ZipFile z = new ZipFile(zip.toFile(), StandardCharsets.UTF_8)) {
                 for (ZipEntry e : (Iterable<ZipEntry>) z.stream().map(x -> (ZipEntry) x)::iterator)
                     if (e.getName().endsWith(".txt") && !e.getName().contains("rebalanced/"))
-                        try (InputStream in = z.getInputStream(e)) { db.add(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
+                        try (InputStream in = z.getInputStream(e)) { db.add(new String(Comun.todo(in), StandardCharsets.UTF_8)); }
             }
         } else {
             List<Path> files;
-            try (Stream<Path> w = Files.walk(dir.toRealPath())) { files = w.filter(p -> p.toString().endsWith(".txt") && !p.toString().contains("rebalanced")).toList(); }
-            for (Path p : files) db.add(Files.readString(p));
+            try (Stream<Path> w = Files.walk(dir.toRealPath())) { files = w.filter(p -> p.toString().endsWith(".txt") && !p.toString().contains("rebalanced")).collect(java.util.stream.Collectors.toList()); }
+            for (Path p : files) db.add(Comun.texto(p));
         }
         if (db.cards.isEmpty()) throw new IOException("la carpeta de Forge no contiene cartas.");
         for (Card c : db.cards) db.index.put(key(c.name), c);
@@ -164,7 +164,7 @@ final class CardDb {
         if (!Files.isDirectory(dir)) return;
         record Ed(String date, int rank, String type, String code, String name, List<String> lines) { }
         List<Ed> eds = new ArrayList<>(); List<Path> files;
-        try (Stream<Path> l = Files.list(dir)) { files = l.filter(p -> p.toString().endsWith(".txt")).toList(); }
+        try (Stream<Path> l = Files.list(dir)) { files = l.filter(p -> p.toString().endsWith(".txt")).collect(java.util.stream.Collectors.toList()); }
         for (Path p : files) {
             List<String> ls = Files.readAllLines(p);
             Map<String, String> m = new HashMap<>();

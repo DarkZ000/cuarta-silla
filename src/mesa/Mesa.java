@@ -27,7 +27,7 @@ import java.util.zip.GZIPOutputStream;
 
 /** La mesa: un proceso en el ordenador de quien la crea, con el motor de Forge dentro. Los demás entran con el navegador. */
 public final class Mesa {
-    static final int PLAZAS = 6;
+    static final int PLAZAS = 6; static final boolean LIGERA = Boolean.getBoolean("mesa.ligera");
     static volatile CardDb db; static volatile Rules reglas; static volatile String fase = "Preparando el motor de reglas", averia = "";
     static final List<Asiento> sillas = new CopyOnWriteArrayList<>(); static final AtomicLong version = new AtomicLong(1); static final Object campana = new Object();
     static volatile HostedMatch partida; static volatile boolean terminada; static final Deque<Map<String, Object>> charla = new ConcurrentLinkedDeque<>();
@@ -35,45 +35,47 @@ public final class Mesa {
     private static final Map<String, long[]> fallos = new ConcurrentHashMap<>();
 
     static void cambio() { version.incrementAndGet(); synchronized (campana) { campana.notifyAll(); } }
-    static void averia(String x) { averia = x.lines().limit(3).collect(Collectors.joining(" ")); cambio(); }
+    static void averia(String x) { averia = String.join(" ", Arrays.asList(x.split("\\R")).subList(0, Math.min(3, x.split("\\R").length))); cambio(); }
     static void fin() { terminada = true; cambio(); }
     static Asiento deJugador(PlayerView p) { for (Asiento a : sillas) if (p.equals(a.yo)) return a; return null; }
 
     // ---------- arranque ----------
     public static void main(String[] args) throws Exception {
-        Path forge = Path.of(args[0]); casa = Path.of(args[1]); int puerto = Integer.parseInt(args[2]); codigo = System.getenv("MESA_CODIGO"); claveAnfitrion = System.getenv("MESA_CLAVE");
+        Path forge = Paths.get(args[0]); casa = Paths.get(args[1]); int puerto = Integer.parseInt(args[2]); codigo = Comun.ajuste("MESA_CODIGO"); claveAnfitrion = Comun.ajuste("MESA_CLAVE");
         if (codigo == null || claveAnfitrion == null) throw new IllegalStateException("Falta el código de la mesa");
         Files.createDirectories(casa.resolve("imagenes")); imagenes = new Imagenes(casa.resolve("imagenes"));
         // El idioma, antes que nada: varias clases del motor lo piden al cargarse
         GuiBase.setInterface(new BaseForge(forge.toString() + File.separator, System.getProperty("mesa.version", "")));
         Localizer.getInstance().initialize("es-ES", forge.resolve("res/languages").toString() + File.separator);
-        HttpServer s = HttpServer.create(new InetSocketAddress(puerto), 0);
+        HttpServer s = HttpServer.create(Boolean.getBoolean("mesa.local") ? new InetSocketAddress(InetAddress.getByName("127.0.0.1"), puerto) : new InetSocketAddress(puerto), 0);
         s.setExecutor(Executors.newCachedThreadPool(r -> { Thread t = new Thread(r, "http"); t.setDaemon(true); return t; })); s.createContext("/", Mesa::atiende); s.start();
         System.out.println("MESA LISTA " + puerto);
         // Si el launcher se cierra de golpe, la mesa se cierra también
         Thread v = new Thread(() -> { try { while (System.in.read() >= 0) { } } catch (IOException ignored) { } System.exit(0); }, "vigia"); v.setDaemon(true); if (!Boolean.getBoolean("mesa.suelta")) v.start();
         try {
             db = CardDb.load(forge.resolve("res")); imagenes.nombres = db.porEdicion(); Path r = casa.resolve("reglas.json");
-            Map<String, Object> base = Json.obj(Json.parse(new String(res("reglas.json"), StandardCharsets.UTF_8))), prop = Files.exists(r) ? Json.obj(Json.parse(Files.readString(r))) : Map.of();
+            Map<String, Object> base = Json.obj(Json.parse(new String(res("reglas.json"), StandardCharsets.UTF_8))), prop = Files.exists(r) ? Json.obj(Json.parse(Comun.texto(r))) : Map.of();
             reglas = Rules.load(Json.str(prop.get("fecha")).compareTo(Json.str(base.get("fecha"))) >= 0 ? prop : base, db.forgeBanned); cambio();
             FModel.initialize(null, p -> {
                 for (FPref f : new FPref[]{FPref.UI_ENABLE_SOUNDS, FPref.UI_ENABLE_MUSIC, FPref.UI_RECORD_REPLAYS, FPref.UI_COIN_DICE_ANIMATION, FPref.UI_ENABLE_ONLINE_IMAGE_FETCHER, FPref.MATCH_AI_FLAT_MONTE_CARLO, FPref.UI_MANA_LOST_PROMPT, FPref.UI_SELECT_FROM_CARD_DISPLAYS}) p.setPref(f, false);
-                p.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true); p.setPref(FPref.UI_LANGUAGE, "es-ES"); p.setPref(FPref.UI_MATCHES_PER_GAME, "1"); p.setPref(FPref.UI_ALLOW_ORDER_GRAVEYARD_WHEN_NEEDED, ForgeConstants.GRAVEYARD_ORDERING_OWN_CARDS); p.setPref(FPref.PLAYER_NAME, "Mesa"); return null; });
+                p.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true); p.setPref(FPref.UI_LANGUAGE, "es-ES"); p.setPref(FPref.UI_MATCHES_PER_GAME, "1"); p.setPref(FPref.UI_ALLOW_ORDER_GRAVEYARD_WHEN_NEEDED, ForgeConstants.GRAVEYARD_ORDERING_OWN_CARDS); p.setPref(FPref.PLAYER_NAME, "Mesa");
+                // En el móvil: sin datos para inventar mazos, sin historial para deshacer y con las cartas leídas solo cuando se usan
+                if (LIGERA) { p.setPref(FPref.DECKGEN_CARDBASED, false); p.setPref(FPref.LOAD_CARD_SCRIPTS_LAZILY, true); p.setPref(FPref.UI_UNDO_MODE, ForgeConstants.UNDO_MODE_OFF); } return null; });
             fase = ""; System.out.println("MOTOR LISTO");
         } catch (Throwable t) { t.printStackTrace(); fase = ""; averia("El motor no ha arrancado: " + t); }
         cambio();
     }
 
     // ---------- HTTP ----------
-    static byte[] res(String n) throws IOException { try (InputStream in = Mesa.class.getResourceAsStream("/web/" + n)) { if (in == null) throw new FileNotFoundException(n); return in.readAllBytes(); } }
+    static byte[] res(String n) throws IOException { try (InputStream in = Mesa.class.getResourceAsStream("/web/" + n)) { if (in == null) throw new FileNotFoundException(n); return Comun.todo(in); } }
     static final class No extends RuntimeException { final int c; No(int c, String m) { super(m); this.c = c; } }
 
     static void atiende(HttpExchange x) throws IOException {
         int code = 200; String tipo = "application/json; charset=utf-8"; byte[] out;
         try {
-            String p = x.getRequestURI().getPath(); boolean post = x.getRequestMethod().equals("POST"); Map<String, String> q = App.query(x.getRequestURI().getRawQuery());
+            String p = x.getRequestURI().getPath(); boolean post = x.getRequestMethod().equals("POST"); Map<String, String> q = Comun.query(x.getRequestURI().getRawQuery());
             if (p.startsWith("/api/")) {
-                Map<String, Object> b = post ? Json.obj(Json.parse(new String(x.getRequestBody().readNBytes(1_000_000), StandardCharsets.UTF_8))) : Map.of();
+                Map<String, Object> b = post ? Json.obj(Json.parse(new String(Comun.hasta(x.getRequestBody(), 1_000_000), StandardCharsets.UTF_8))) : Map.of();
                 String quien = x.getRemoteAddress().getAddress().getHostAddress(); Object r;
                 if (p.equals("/api/entrar") && post) r = entrar(b, quien);
                 else {
@@ -97,7 +99,7 @@ public final class Mesa {
         try { x.sendResponseHeaders(code, out.length == 0 ? -1 : out.length); if (out.length > 0) x.getResponseBody().write(out); } catch (IOException ignored) { } finally { x.close(); }
     }
     static Asiento silla(String f) { if (f != null) for (Asiento a : sillas) if (!a.ia && a.ficha.equals(f)) return a; throw new No(401, "Vuelve a entrar en la mesa."); }
-    static String nuevaFicha() { byte[] b = new byte[18]; new java.security.SecureRandom().nextBytes(b); return HexFormat.of().formatHex(b); }
+    static String nuevaFicha() { byte[] b = new byte[18]; new java.security.SecureRandom().nextBytes(b); return Comun.hex(b); }
 
     static synchronized Object entrar(Map<String, Object> b, String quien) {
         long[] f = fallos.computeIfAbsent(quien, k -> new long[2]); if (f[0] >= 12 && System.currentTimeMillis() - f[1] < 60_000) throw new No(429, "Demasiados intentos. Espera un minuto.");
@@ -152,9 +154,9 @@ public final class Mesa {
 
     private static List<Path> precons;
     static void robot() throws IOException {
-        if (precons == null) try (Stream<Path> w = Files.walk(Path.of(GuiBase.getInterface().getAssetsDir(), "res", "quest", "commanderprecons"))) { precons = w.filter(p -> p.toString().endsWith(".dck")).collect(Collectors.toList()); }
+        if (precons == null) try (Stream<Path> w = Files.walk(Paths.get(GuiBase.getInterface().getAssetsDir(), "res", "quest", "commanderprecons"))) { precons = w.filter(p -> p.toString().endsWith(".dck")).collect(Collectors.toList()); }
         List<Path> l = new ArrayList<>(precons); Collections.shuffle(l); List<String> nombres = new ArrayList<>(List.of("Autómata Bruma", "Autómata Cobre", "Autómata Ámbar", "Autómata Sauce", "Autómata Ónice")); for (Asiento s : sillas) nombres.remove(s.nombre);
-        for (Path p : l) { Deck d = Deck.fromForge(Files.readString(p), App.stem(p), db); Map<String, Object> an = reglas.analyze(d, db); if (!Boolean.TRUE.equals(an.get("legal"))) continue; Asiento a = new Asiento(++serie, "", nombres.get(0)); a.ia = true; a.mazo = d; a.analisis = an; a.listo = true; sillas.add(a); adelanta(d); return; }
+        for (Path p : l) { Deck d = Deck.fromForge(Comun.texto(p), Comun.stem(p), db); Map<String, Object> an = reglas.analyze(d, db); if (!Boolean.TRUE.equals(an.get("legal"))) continue; Asiento a = new Asiento(++serie, "", nombres.get(0)); a.ia = true; a.mazo = d; a.analisis = an; a.listo = true; sillas.add(a); adelanta(d); return; }
         throw new No(500, "No encuentro mazos para la máquina.");
     }
 
@@ -165,7 +167,7 @@ public final class Mesa {
         return x.toForge();
     }
     /** Mesa de práctica: el primero que llega con un mazo legal manda en ella, y la partida empieza sola contra los rivales automáticos. */
-    static final int practica = Math.max(0, Math.min(5, App.entero(System.getenv("MESA_PRACTICA")))); private static boolean practicando;
+    static final int practica = Math.max(0, Math.min(5, Comun.entero(Comun.ajuste("MESA_PRACTICA")))); private static boolean practicando;
     static synchronized void practicar(Asiento a) {
         if (practica == 0 || practicando || partida != null || a.analisis == null || !Boolean.TRUE.equals(a.analisis.get("legal"))) return; practicando = true; a.anfitrion = true; a.listo = true;
         Thread t = new Thread(() -> {

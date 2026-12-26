@@ -123,9 +123,9 @@ final class Deck {
         if (!commander.isEmpty()) return;
         List<List<String>> tries = new ArrayList<>();
         if (!side.isEmpty()) tries.add(new ArrayList<>(side.keySet()));
-        List<List<String>> full = blocks.stream().filter(b -> !b.isEmpty()).toList();
+        List<List<String>> full = blocks.stream().filter(b -> !b.isEmpty()).collect(java.util.stream.Collectors.toList());
         if (full.size() > 1) { tries.add(full.get(full.size() - 1)); tries.add(full.get(0)); }
-        for (List<String> t : tries) if (t.size() <= 2 && Rules.validCommanders(t.stream().map(db::find).toList()) == null) { take(t); return; }
+        for (List<String> t : tries) if (t.size() <= 2 && Rules.validCommanders(t.stream().map(db::find).collect(java.util.stream.Collectors.toList())) == null) { take(t); return; }
         if (!main.isEmpty()) {
             String f = main.keySet().iterator().next(); Card c = db.find(f);
             int total = main.values().stream().mapToInt(x -> x).sum();

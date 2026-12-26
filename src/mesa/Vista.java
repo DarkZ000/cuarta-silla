@@ -82,7 +82,7 @@ final class Vista {
         Selection s = g.getSelection(); Map<String, Object> sl = new LinkedHashMap<>(); sl.put("ok", ids(s.cards())); sl.put("obj", ids(s.targets())); sl.put("sel", ids(s.chosen())); sl.put("act", ids(s.actionable())); m.put("s", sl);
         Asiento.Pregunta p = g.preguntas.peek(); if (p != null) m.put("preg", p.datos);
         List<Object> av = new ArrayList<>(); for (Asiento.Aviso x : g.avisos) av.add(Map.of("n", x.n(), "t", x.texto(), "c", x.cartas())); m.put("av", av);
-        m.put("auto", a.autopaso); m.put("pm", a.paradasMias.stream().map(Enum::name).toList()); m.put("pr", a.paradasRival.stream().map(Enum::name).toList());
+        m.put("auto", a.autopaso); m.put("pm", a.paradasMias.stream().map(Enum::name).collect(java.util.stream.Collectors.toList())); m.put("pr", a.paradasRival.stream().map(Enum::name).collect(java.util.stream.Collectors.toList()));
         List<Object> log = new ArrayList<>(); GameLog gl = v.getGameLog(); if (gl != null) { List<GameLogEntry> es = gl.getAllEntries(); for (int i = es.size() - 1; i >= 0 && log.size() < 70; i--) { GameLogEntry e = es.get(i); if (e.type() != GameLogEntryType.MANA && e.type() != GameLogEntryType.PHASE) log.add(0, List.of(e.type().name(), e.message())); } } m.put("log", log);
         return m;
     }

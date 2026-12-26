@@ -14,7 +14,7 @@ final class Rules {
         r.date = Json.str(j.get("fecha")); r.origin = Json.str(j.get("origen"));
         List<String> full = Json.strings(j.get("baneadas"));
         if (!full.isEmpty()) r.bannedNames = full;
-        else { Set<String> un = Json.strings(j.get("desbaneadas")).stream().map(CardDb::key).collect(Collectors.toSet()); r.bannedNames = forgeBanned.stream().filter(n -> !un.contains(CardDb.key(n))).toList(); }
+        else { Set<String> un = Json.strings(j.get("desbaneadas")).stream().map(CardDb::key).collect(Collectors.toSet()); r.bannedNames = forgeBanned.stream().filter(n -> !un.contains(CardDb.key(n))).collect(java.util.stream.Collectors.toList()); }
         for (String n : r.bannedNames) r.banned.add(CardDb.key(n));
         for (String n : Json.strings(j.get("gameChangers"))) r.gameChangers.add(CardDb.key(n.split(" // ")[0]));
         for (String n : Json.strings(j.get("manaRapido"))) r.fastMana.add(CardDb.key(n));
@@ -51,7 +51,7 @@ final class Rules {
     Map<String, Object> analyze(Deck d, CardDb db) {
         List<Map<String, Object>> issues = new ArrayList<>();
         Map<String, Object> cards = new LinkedHashMap<>();
-        List<Card> cmd = d.commander.keySet().stream().map(db::find).toList();
+        List<Card> cmd = d.commander.keySet().stream().map(db::find).collect(java.util.stream.Collectors.toList());
         String cp = validCommanders(cmd); if (cp != null) issue(issues, "error", cp, List.of());
         int ci = 0; Set<String> exempt = new HashSet<>(); boolean noMax = false, extra = false;
         for (Card c : cmd) if (c != null) { ci |= c.ci; exempt.addAll(c.exempt); noMax |= c.noMaxSize; extra |= c.extraColor; }
@@ -83,9 +83,9 @@ final class Rules {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("legal", issues.stream().noneMatch(i -> i.get("level").equals("error"))); r.put("issues", issues); r.put("cards", cards);
         r.put("total", total); r.put("ci", Card.letters(ci)); r.put("lands", lands); r.put("avg", spells == 0 ? 0 : Math.round(cmcSum * 100.0 / spells) / 100.0);
-        r.put("curve", Arrays.stream(curve).boxed().toList()); r.put("pips", pips); r.put("sources", src); r.put("groups", groups);
+        r.put("curve", Arrays.stream(curve).boxed().collect(java.util.stream.Collectors.toList())); r.put("pips", pips); r.put("sources", src); r.put("groups", groups);
         r.put("gameChangers", gc); r.put("fastMana", fast);
-        List<String> combos = db.combos.stream().filter(p -> all.containsKey(p[0]) && all.containsKey(p[1])).map(p -> p[0] + " + " + p[1]).distinct().toList();
+        List<String> combos = db.combos.stream().filter(p -> all.containsKey(p[0]) && all.containsKey(p[1])).map(p -> p[0] + " + " + p[1]).distinct().collect(java.util.stream.Collectors.toList());
         r.put("combos", combos);
         r.put("bracket", combos.isEmpty() && gc.isEmpty() ? "1–2" : combos.isEmpty() && gc.size() <= 3 && fast.isEmpty() ? "3" : gc.size() <= 6 && fast.size() <= 3 ? "4" : "5");
         return r;

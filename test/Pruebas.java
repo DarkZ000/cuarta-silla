@@ -55,7 +55,7 @@ public class Pruebas {
             eq("sincroniza baneadas", fo.syncBans(r) + "" + fo.syncBans(r), "truefalse"); CardDb z2 = CardDb.load(to.resolve("res")); eq("Forge queda al día", z2.forgeBanned.contains("Griselbrand") + "" + z2.forgeBanned.contains("Black Lotus"), "falsetrue"); }
         // Todos los preconstruidos de Commander que trae Forge deben salir legales
         List<Path> pre; try (Stream<Path> w = Files.walk(res.resolve("quest/commanderprecons"))) { pre = w.filter(p -> p.toString().endsWith(".dck")).toList(); }
-        int ok = 0; for (Path p : pre) { Deck d = Deck.fromForge(Files.readString(p), App.stem(p), db); Map<String, Object> x = r.analyze(d, db); if (Boolean.TRUE.equals(x.get("legal")) && d.unknown.isEmpty()) ok++; else System.out.println("  precon " + p.getFileName() + " " + x.get("issues") + d.unknown); }
+        int ok = 0; for (Path p : pre) { Deck d = Deck.fromForge(Files.readString(p), Comun.stem(p), db); Map<String, Object> x = r.analyze(d, db); if (Boolean.TRUE.equals(x.get("legal")) && d.unknown.isEmpty()) ok++; else System.out.println("  precon " + p.getFileName() + " " + x.get("issues") + d.unknown); }
         System.out.println("Preconstruidos legales: " + ok + "/" + pre.size()); System.out.println(bad == 0 ? "TODO BIEN" : bad + " FALLOS"); System.exit(bad);
     }
 }

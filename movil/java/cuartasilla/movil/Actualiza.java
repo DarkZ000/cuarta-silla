@@ -47,6 +47,7 @@ final class Actualiza {
     }
     /** Devuelve {} si no hay nada nuevo, o la versión que ha quedado descargada y comprobada. */
     synchronized String busca() throws Exception {
+        if (c.getPackageName().endsWith(".pruebas")) return "{}"; // la de pruebas no se cambia por la normal
         String mia = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; Red.Respuesta j = Red.pide(WEB + "/latest/download/version.json", null, null, 20000); if (j.codigo == 404) return "{}"; Red.Respuesta f = Red.pide(WEB + "/latest/download/version.json.sig", null, null, 20000);
         if (j.codigo != 200 || f.codigo != 200) throw new IOException("GitHub ha respondido " + (j.codigo != 200 ? j.codigo : f.codigo) + "."); JSONObject m = comprueba(j.datos, f.datos, lee(c.getAssets().open("web/firma.pub"))); String v = m.getString("version"); if (compara(v, mia) <= 0) { apk.delete(); return "{}"; }
         if (!(apk.isFile() && huella(apk).equals(m.getString("apk")))) {

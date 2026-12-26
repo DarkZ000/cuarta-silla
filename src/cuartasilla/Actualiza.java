@@ -19,7 +19,7 @@ final class Actualiza {
     Actualiza(Path home) { dir = home.resolve("versiones"); }
 
     static int compara(String a, String b) {
-        String[] x = a.split("\\."), y = b.split("\\."); for (int i = 0; i < Math.max(x.length, y.length); i++) { int c = Integer.compare(i < x.length ? App.entero(x[i]) : 0, i < y.length ? App.entero(y[i]) : 0); if (c != 0) return c; } return 0;
+        String[] x = a.split("\\."), y = b.split("\\."); for (int i = 0; i < Math.max(x.length, y.length); i++) { int c = Integer.compare(i < x.length ? Comun.entero(x[i]) : 0, i < y.length ? Comun.entero(y[i]) : 0); if (c != 0) return c; } return 0;
     }
     /** Lee el aviso de versión solo si la firma es buena. */
     static Map<String, Object> comprueba(byte[] json, byte[] firma) throws Exception {

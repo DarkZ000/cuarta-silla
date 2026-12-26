@@ -22,7 +22,7 @@ final class BaseForge implements IGuiBase {
     public boolean isRunningOnDesktop() { return true; }
     public boolean isLibgdxPort() { return false; }
     public String getCurrentVersion() { return version; }
-    public String getUserAgent() { return Forge.UA; }
+    public String getUserAgent() { return Comun.UA; }
     public void invokeInEdtNow(Runnable r) { r.run(); }
     public void invokeInEdtLater(Runnable r) { edt.execute(safe(r)); }
     public void invokeInEdtAndWait(Runnable r) {

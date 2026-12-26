@@ -4,9 +4,12 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -22,6 +25,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
@@ -50,13 +55,20 @@ public final class Principal extends Activity {
         });
         lee(getIntent()); casa.loadUrl(CASA + "index.html");
     }
+    // ---- Motor de reglas dentro del móvil (solo en la versión que lo lleva) ----
+    private ServiceConnection motor;
+    private Intent motor() { return new Intent().setClassName(this, "cuartasilla.movil.Motor"); }
+    private boolean llevaMotor() { return getPackageManager().resolveService(motor(), 0) != null; }
+    private void paraMotor() { if (motor != null) { unbindService(motor); motor = null; } }
     private WebView pagina() {
         WebView w = new WebView(this); w.setBackgroundColor(0xff12352c); WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100);
         marco.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); return w;
     }
 
     // ---- Texto compartido desde otra app (una lista de Moxfield, un enlace de mesa) ----
-    private void lee(Intent i) { if (i != null && Intent.ACTION_SEND.equals(i.getAction())) { CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT); if (t != null) compartido = t.toString(); i.setAction(Intent.ACTION_MAIN); } }
+    private void lee(Intent i) { if (i != null && Intent.ACTION_SEND.equals(i.getAction())) { CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT); if (t != null) compartido = t.toString(); i.setAction(Intent.ACTION_MAIN); }
+        // La versión de pruebas se puede manejar desde fuera para comprobarla sin nadie delante
+        else if (i != null && getPackageName().endsWith(".pruebas") && i.getStringExtra("prueba") != null) { compartido = "@prueba " + i.getStringExtra("prueba"); i.removeExtra("prueba"); } }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); lee(i); if (!compartido.isEmpty()) { verCasa(); if (lista) js("Movil.mira()"); } }
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d); if (q != 1 || fichero == null) return; fichero.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); fichero = null;
@@ -76,7 +88,7 @@ public final class Principal extends Activity {
             @Override public void onReceiveValue(String v) { if ("true".equals(v)) return; if (m) verCasa(); else moveTaskToBack(true); }
         });
     }
-    @Override protected void onDestroy() { hilos.shutdownNow(); imagenes.cierra(); actualiza.cierra(); marco.removeAllViews(); if (mesa != null) mesa.destroy(); casa.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { hilos.shutdownNow(); imagenes.cierra(); actualiza.cierra(); paraMotor(); marco.removeAllViews(); if (mesa != null) mesa.destroy(); casa.destroy(); super.onDestroy(); }
 
     private boolean fuera(Uri u) { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { } return true; }
     private static WebResourceResponse nada(int c, String t) { return new WebResourceResponse("text/plain", "utf-8", c, t, Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0])); }
@@ -101,6 +113,7 @@ public final class Principal extends Activity {
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl(); if (!u.toString().startsWith(sitio) || !"/img".equals(u.getPath())) return null;
             // Las imágenes ya guardadas en el móvil no se piden al ordenador de quien crea la mesa
+            if (sitio.startsWith("http://127.0.0.1:")) try { byte[] b = imagenes.carta(u.getQueryParameter("set"), u.getQueryParameter("num"), "1".equals(u.getQueryParameter("back"))); return b == null ? nada(404, "No hay") : foto(b); } catch (Exception e) { return nada(503, "Luego"); }
             byte[] b = imagenes.guardada(u.getQueryParameter("set"), u.getQueryParameter("num"), "1".equals(u.getQueryParameter("back"))); return b == null ? null : foto(b);
         }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(sitio) && fuera(r.getUrl()); }
@@ -127,6 +140,17 @@ public final class Principal extends Activity {
         }
         @JavascriptInterface public void abreMesa(final String url) {
             runOnUiThread(new Runnable() { @Override public void run() { if (!url.matches("http://[A-Za-z0-9.-]+:\\d{1,5}/.*")) return; if (mesa != null) quitaMesa(); mesa = pagina(); mesa.setWebViewClient(new Mesa(Uri.parse(url))); mesa.setWebChromeClient(new WebChromeClient()); mesa.loadUrl(url); verMesa(); } });
+        }
+        @JavascriptInterface public boolean llevaMotor() { return Principal.this.llevaMotor(); }
+        @JavascriptInterface public void arrancaMotor(final String codigo, final String clave, final int rivales) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                paraMotor(); new File(getFilesDir(), "motor.txt").delete(); motor = new ServiceConnection() { @Override public void onServiceConnected(ComponentName n, IBinder b) { } @Override public void onServiceDisconnected(ComponentName n) { js("Movil.motorCaido()"); } };
+                bindService(motor().putExtra("codigo", codigo).putExtra("clave", clave).putExtra("rivales", rivales), motor, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
+            } });
+        }
+        @JavascriptInterface public void paraMotor() { runOnUiThread(new Runnable() { @Override public void run() { Principal.this.paraMotor(); } }); }
+        @JavascriptInterface public String estadoMotor() {
+            try { FileInputStream in = new FileInputStream(new File(getFilesDir(), "motor.txt")); try { byte[] b = new byte[2000]; int n = in.read(b); return n <= 0 ? "" : new String(b, 0, n, "UTF-8"); } finally { in.close(); } } catch (IOException e) { return ""; }
         }
         @JavascriptInterface public void vuelveMesa() { runOnUiThread(new Runnable() { @Override public void run() { if (mesa != null) verMesa(); } }); }
         @JavascriptInterface public void dejaMesa() { runOnUiThread(new Runnable() { @Override public void run() { quitaMesa(); } }); }

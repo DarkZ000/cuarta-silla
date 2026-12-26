@@ -12,3 +12,8 @@ class_name = "Sala"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Sala"]
+
+# Para saber si quien abre una mesa tiene cuenta en el grupo
+[[services]]
+binding = "CUENTAS"
+service = "jugar"

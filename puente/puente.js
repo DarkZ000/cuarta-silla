@@ -18,6 +18,10 @@ const resume = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', n
 const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
 async function igual(a, b) { const [x, y] = await Promise.all([resume(a), resume(b)]); return crypto.subtle.timingSafeEqual(x, y); }
 const claveBuena = async (r, env) => (env.PUENTE || '').length >= 12 && igual(r.headers.get('X-Clave') || '', env.PUENTE);
+/* Puede abrir mesas quien tenga cuenta en el grupo o la clave del puente */
+const cuentaBuena = async (r, env) => { const f = r.headers.get('X-Cuenta'); if (!f || !env.CUENTAS) return false; try { return (await env.CUENTAS.fetch('https://cuentas/api/yo', {method: 'POST', headers: {'X-Ficha': f}, body: '{}'})).status === 200; } catch { return false; } };
+/* La versión web se sirve desde otra dirección y necesita permiso para sentarse a una mesa */
+const abreA = (r, u, x) => { const o = u.origin.replace('//mesa.', '//jugar.'); if (r.headers.get('Origin') !== o || o === u.origin) return x; const n = new Response(x.body, x); n.headers.set('Access-Control-Allow-Origin', o); n.headers.set('Access-Control-Allow-Headers', 'Content-Type, X-Ficha'); n.headers.set('Access-Control-Max-Age', '86400'); return n; };
 
 export default {
   async fetch(r, env) {
@@ -29,8 +33,9 @@ export default {
     if (p === '/_puente') return await claveBuena(r, env) ? json(200, {puente: 1}) : json(403, {error: 'La clave del puente no es correcta.'});
     const m = RUTA.exec(p); if (!m) return new Response('No existe', {status: 404, headers: CABECERAS});
     const cod = m[1].toUpperCase(); if (!m[2] || m[1] !== cod) return Response.redirect(`${u.origin}/${cod}${m[2] || '/'}${u.search}`, 302);
-    if (m[2] === '/_mesa' && !await claveBuena(r, env)) return json(403, {error: 'La clave del puente no es correcta.'});
-    return env.SALA.get(env.SALA.idFromName(cod)).fetch(r);
+    if (m[2] === '/_mesa' && !await claveBuena(r, env) && !await cuentaBuena(r, env)) return json(403, {error: 'Entra con tu cuenta para abrir mesas.'});
+    const api = m[2].startsWith('/api/'); if (api && r.method === 'OPTIONS') return abreA(r, u, new Response(null, {status: 204}));
+    const x = await env.SALA.get(env.SALA.idFromName(cod)).fetch(r); return api ? abreA(r, u, x) : x;
   }
 };
 

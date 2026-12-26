@@ -42,6 +42,8 @@ import org.json.JSONObject;
 public final class Principal extends Activity {
     /** Una mesa: en el ordenador de un amigo, o a través del puente de internet. */
     private static final String SITIO = "(http://[A-Za-z0-9.-]+:\\d{1,5}|https://[A-Za-z0-9.-]+/[A-Z0-9]{6,12})/";
+    /** El servicio de cuentas del grupo. */
+    private static final String NUBE = "https://jugar\\.cuartasilla\\.workers\\.dev";
     private static final String CASA = "https://casa.cuartasilla/";
     private WebView casa, mesa; private FrameLayout marco; private Imagenes imagenes; private Actualiza actualiza; private boolean lista; private volatile String compartido = "";
     private ValueCallback<Uri[]> fichero; private final ExecutorService hilos = Executors.newCachedThreadPool();
@@ -130,7 +132,7 @@ public final class Principal extends Activity {
         @JavascriptInterface public void pide(final int id, final String url, final String ficha, final String cuerpo) {
             hilos.execute(new Runnable() { @Override public void run() {
                 int c = 0; String t = ""; boolean post = cuerpo != null && !cuerpo.isEmpty();
-                try { if (post ? !url.matches(SITIO + "api/(entrar|accion|hola)") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, url.endsWith("/api/hola") ? 5000 : post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
+                try { if (post ? !url.matches(SITIO + "api/(entrar|accion|hola)") && !url.matches(NUBE + "/api/[a-z]+") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, url.endsWith("/api/hola") ? 5000 : post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
                 contesta(id, c, t);
             } });
         }

@@ -1,0 +1,19 @@
+# Cuentas del grupo y versión web. Se publica con Actions > Poner en marcha el puente.
+name = "jugar"
+main = "cuentas.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "GRUPO"
+class_name = "Grupo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Grupo"]
+
+# Para comprobar la clave del puente al crear la primera cuenta
+[[services]]
+binding = "MESA"
+service = "mesa"

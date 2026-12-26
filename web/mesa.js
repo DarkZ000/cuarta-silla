@@ -68,7 +68,7 @@ async function bucle() {
 }
 function entrada() {
   modo = 'entrada'; raiz.innerHTML = `<div class="sala"><h1>Mesa de Commander</h1><p class="soft" style="font-size:19px;max-width:32em">Las reglas las lleva el ordenador. Tú solo necesitas este navegador y un mazo.</p>
-  <form><div><label for="en">Tu nombre</label><input id="en" required maxlength="24" autocomplete="nickname" value="${esc(guarda.get('nombre'))}"></div><div><label for="ec">Código de la mesa</label><input id="ec" required autocomplete="off" value="${esc(q.get('c') || PUENTE)}"></div><button class="main">Sentarme a la mesa</button><p class="soft small">Si se te ha cortado, entra con el mismo nombre y recuperas tu sitio.</p></form></div>`;
+  <form><div><label for="en">Tu nombre</label><input id="en" required maxlength="24" autocomplete="nickname" value="${esc(guarda.get('nombre'))}"></div><div><label for="ec">Código de la mesa</label><input id="ec" required autocomplete="off" value="${esc(q.get('c') || PUENTE)}"></div><button class="main">Sentarme a la mesa</button><p class="soft small">Si se te ha cortado, entra con el mismo nombre y recuperas tu sitio.</p>${PUENTE && location.host.startsWith('mesa.') ? `<p class="small"><a href="${location.origin.replace('//mesa.', '//jugar.')}/#mesa=${PUENTE}">Tengo cuenta: entrar con mis mazos</a></p>` : ''}</form></div>`;
   $('form').onsubmit = async e => { e.preventDefault(); try { const r = await api('entrar', {nombre: $('#en').value, codigo: $('#ec').value}); guarda.set('nombre', $('#en').value); F = r.ficha; guarda.set(KF, F); ver = 0; bucle(); } catch (x) { aviso(x.message); } };
 }
 function pinta() { if (S.enPartida && P) tablero(); else sala(); }

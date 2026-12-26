@@ -14,7 +14,7 @@ import java.util.stream.*;
 
 /** Servidor local (solo accesible desde este ordenador) que sirve la interfaz y conecta con Forge. */
 public final class App {
-    static final String VERSION = "0.8.0"; static final int FORGE_PORT = 36743;
+    static final String VERSION = "0.9.0"; static final int FORGE_PORT = 36743;
     final Path home; final Forge forge; final String token; int port;
     volatile CardDb db; volatile Rules rules; volatile String loading = "", loadError = "";
     Map<String, Object> cfg = new LinkedHashMap<>();
@@ -96,7 +96,7 @@ public final class App {
         catch (Bad | IllegalArgumentException e) { r = new Reply(400, "application/json; charset=utf-8", Json.write(Map.of("error", String.valueOf(e.getMessage()))).getBytes(StandardCharsets.UTF_8)); }
         catch (Exception e) { e.printStackTrace(); r = new Reply(500, "application/json; charset=utf-8", Json.write(Map.of("error", friendly(e))).getBytes(StandardCharsets.UTF_8)); }
         Headers h = x.getResponseHeaders(); h.set("Content-Type", r.type); h.set("X-Content-Type-Options", "nosniff"); h.set("Referrer-Policy", "no-referrer");
-        h.set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'");
+        h.set("Content-Security-Policy", "default-src 'self'; connect-src 'self' " + Puente.NUBE + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'");
         h.set("Cache-Control", r.type.startsWith("image/") || r.type.startsWith("font/") ? "private, max-age=86400" : "no-store");
         try { x.sendResponseHeaders(r.code, r.body.length == 0 ? -1 : r.body.length); if (r.body.length > 0) x.getResponseBody().write(r.body); } catch (IOException ignored) { } finally { x.close(); }
     }
@@ -139,6 +139,17 @@ public final class App {
                 Map<String, Object> m = c.json(true); m.put("gc", rules.gameChangers.contains(CardDb.key(c.front))); m.put("banned", rules.banned.contains(c.nameKey)); return json(m);
             }
             case "GET decks": return json(decks());
+            // Para sincronizar con la cuenta: todos enteros, y si alguno no se puede leer, error, que no parezca borrado
+            case "GET todos": {
+                CardDb c = cards(); List<Object> l = new ArrayList<>(); if (!Files.isDirectory(forge.decks())) return json(l);
+                List<Path> fs; try (Stream<Path> s = Files.list(forge.decks())) { fs = s.filter(p -> p.toString().endsWith(".dck")).sorted().toList(); }
+                for (Path p : fs) { Map<String, Object> m = Deck.fromForge(Files.readString(p), Comun.stem(p), c).json(); m.put("file", p.getFileName().toString()); l.add(m); } return json(l);
+            }
+            case "GET sesion": case "POST sesion": {
+                if (b.containsKey("sesion")) { String antes = puente.ficha(); if (b.get("sesion") == null) cfg.remove("sesion"); else cfg.put("sesion", Json.obj(b.get("sesion"))); if (!antes.equals(puente.ficha()) && forge.mesaViva() && forge.practica == 0) { saveCfg(); puente.abre(amigos.mio()); } }
+                if (b.containsKey("sinc")) cfg.put("sinc", Json.obj(b.get("sinc"))); if (post) saveCfg();
+                Map<String, Object> m = new HashMap<>(); m.put("sesion", cfg.get("sesion")); m.put("sinc", cfg.get("sinc")); return json(m);
+            }
             case "GET deck": { Path p = deckFile(q.get("file")); Map<String, Object> m = Deck.fromForge(Files.readString(p), Comun.stem(p), cards()).json(); m.put("file", p.getFileName().toString()); return json(m); }
             case "POST deck": return json(save(b));
             case "POST delete": { Path p = deckFile(Json.str(b.get("file"))); Files.move(p, home.resolve("papelera").resolve(System.currentTimeMillis() + "-" + p.getFileName())); return json(decks()); }
@@ -161,14 +172,14 @@ public final class App {
                 if (b.containsKey("amigo")) { String c = Json.str(b.get("amigo")); Deck d = elegido(b); String n = nombre(); return json(Map.of("url", Forge.sentarse(Amigos.base(amigos.sitio(c)), Map.of("codigo", c, "nombre", n), d, mios()))); }
                 String[] m = Amigos.lee(Json.str(b.get("enlace"))); if (m == null) throw new Bad("Ese enlace no parece de una mesa. Pide que te lo pasen entero.");
                 if (m[1] == null) throw new Bad("Al enlace le falta el código de la mesa. Pide que te lo pasen entero."); Deck d = elegido(b);
-                String s = m[0], u = Forge.sentarse(Amigos.base(s), Map.of("codigo", m[1], "nombre", nombre()), d, mios()); cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); amigos.recuerda(s, m[1]); return json(Map.of("url", u));
+                String s = m[0], u = Forge.sentarse(Amigos.base(s), Map.of("codigo", m[1], "nombre", nombre()), d, mios()); if (!Boolean.TRUE.equals(b.get("grupo"))) { cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); amigos.recuerda(s, m[1]); } return json(Map.of("url", u));
             }
             case "GET amigos": return json(q.containsKey("mira") ? amigos.mira(false) : amigos.lista());
             case "POST amigo": amigos.pon(Json.str(b.get("enlace")), Json.str(b.get("nombre")), Json.str(b.get("codigo"))); return json(amigos.mira(true));
             case "POST quitaamigo": amigos.quita(Json.str(b.get("codigo"))); return json(amigos.lista());
-            case "POST puente": puente.pon(Json.str(b.get("direccion"))); if (forge.mesaViva() && forge.practica == 0) puente.abre(amigos.mio()); return json(status());
+            case "POST puente": if (Boolean.TRUE.equals(b.get("usar"))) puente.enciende(); else puente.pon(Json.str(b.get("direccion"))); if (forge.mesaViva() && forge.practica == 0) puente.abre(amigos.mio()); return json(status());
             case "POST clavepuente": return json(Map.of("clave", puente.nuevaClave()));
-            case "GET invitacion": if (puente.url().isEmpty()) throw new Bad("Todavía no hay puente."); return json(Map.of("t", puente.url() + "/#" + puente.clave()));
+            case "GET invitacion": return json(Map.of("t", puente.url() + "/#" + puente.clave()));
             case "POST nuevocodigo": if (forge.mesaViva()) throw new Bad("Tienes una mesa abierta. Ciérrala antes de cambiar tu enlace."); amigos.cambia(); return json(status());
             case "POST cerrarmesa": puente.cierra(); forge.cerrarMesa(); return json(status());
             case "GET net": return json(net());
@@ -199,7 +210,7 @@ public final class App {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("version", VERSION); m.put("installed", Forge.valid(forge.dir)); m.put("forgeVersion", forge.version()); m.put("forgeDir", forge.dir == null ? "" : forge.dir.toString());
         m.put("phase", forge.phase); m.put("percent", forge.percent); m.put("error", forge.error.isEmpty() ? loadError : forge.error); m.put("loading", loading);
-        m.put("cards", db == null ? 0 : db.cards.stream().filter(c -> c.paper).count()); m.put("running", forge.running()); m.put("probada", Forge.PROBADA); m.put("mesa", forge.mesaViva()); m.put("codigo", forge.mesaViva() ? forge.codigo : ""); m.put("miCodigo", amigos.mio()); m.put("puente", Map.of("url", puente.url(), "enlace", puente.mesa(amigos.mio()).isEmpty() ? "" : puente.mesa(amigos.mio()) + "/", "conectado", puente.conectado, "error", forge.mesaViva() ? puente.error : "", "clave", !puente.clave().isEmpty())); m.put("practicaMovil", forge.mesaViva() && forge.practica < 0);
+        m.put("cards", db == null ? 0 : db.cards.stream().filter(c -> c.paper).count()); m.put("running", forge.running()); m.put("probada", Forge.PROBADA); m.put("mesa", forge.mesaViva()); m.put("codigo", forge.mesaViva() ? forge.codigo : ""); m.put("miCodigo", amigos.mio()); m.put("puente", Map.of("url", puente.url(), "enlace", puente.mesa(amigos.mio()).isEmpty() ? "" : puente.mesa(amigos.mio()) + "/", "conectado", puente.conectado, "error", forge.mesaViva() ? puente.error : "", "clave", !puente.clave().isEmpty(), "apagado", puente.apagado())); m.put("nube", Puente.NUBE); m.put("practicaMovil", forge.mesaViva() && forge.practica < 0);
         m.put("actualiza", actualiza.json(auto())); m.put("player", Json.str(cfg.get("player"))); m.put("lastHost", Json.str(cfg.get("lastHost"))); m.put("java", System.getProperty("java.version")); m.put("home", home.toString());
         if (rules != null) { m.put("rulesDate", rules.date); m.put("rulesOrigin", rules.origin); }
         return m;

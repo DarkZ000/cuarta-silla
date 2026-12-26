@@ -4,7 +4,8 @@ Commander con tu grupo y con las reglas automáticas. Una persona crea la mesa e
 
 - Editor de mazos con todas las cartas de Forge, en español e inglés. Importa de Archidekt, Moxfield, MTGO y Arena.
 - Partidas de 2 a 6 jugadores, con rivales automáticos si faltan personas.
-- Lista de amigos: ves quién tiene la mesa abierta y entras con un botón, sin cuentas ni servidor central.
+- Lista de amigos: ves quién tiene la mesa abierta y entras con un botón.
+- Cuentas por invitación: los mismos mazos en el ordenador, el móvil y la web.
 - Puente propio en internet, gratuito: se entra con un enlace fijo, sin Tailscale ni abrir puertos.
 - Práctica contra bots sin conexión, también en el móvil Android y sin ordenador.
 - Se actualiza sola desde las publicaciones de este repositorio.
@@ -15,7 +16,7 @@ En [Releases](../../releases/latest):
 
 - **Ordenador (Linux, Windows, macOS):** `cuarta-silla.zip`. Necesita Java 17 o posterior.
 - **Android 8 o posterior:** `CuartaSilla.apk`. Hay que permitir la instalación de apps de origen desconocido.
-- **iPhone:** no hay app; se entra con el enlace de la mesa desde Safari.
+- **iPhone y cualquier navegador:** [jugar.cuartasilla.workers.dev](https://jugar.cuartasilla.workers.dev), sin instalar nada.
 
 Las instrucciones completas están en [LEEME.md](LEEME.md).
 

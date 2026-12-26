@@ -3,7 +3,7 @@
 window.Movil = (() => {
   const VERSION = '%VERSION%', N = Nucleo, lee = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { throw new Error('El móvil no tiene espacio para guardar.'); } };
-  const cfg = lee('ajustes', {}); let cargando = 'Leyendo las cartas…', fallo = '', cuantas = 0, propias = null;
+  const cfg = lee('ajustes', {}); let cargando = Nativo.web ? 'Bajando las cartas. La primera vez tarda un poco…' : 'Leyendo las cartas…', fallo = '', cuantas = 0, propias = null;
 
   // ---- Red: la hace Android, porque una página no puede llamar a otra dirección ----
   let sig = 0; const esperan = {};
@@ -11,7 +11,7 @@ window.Movil = (() => {
   const vuelta = (id, c, t) => { const f = esperan[id]; delete esperan[id]; f?.({c, t}); };
   async function baja(url, quien) { const r = await pide(url); if (!r.c) throw new Error('No hay conexión. Comprueba tu conexión a internet.'); if (r.c !== 200) throw new Error(`${quien} ha respondido ${r.c}.`); try { return JSON.parse(r.t); } catch { throw new Error(`No entiendo la respuesta de ${quien}.`); } }
   async function mesa(base, op, ficha, cuerpo) {
-    const r = await pide(`${base}/api/${op}`, ficha, JSON.stringify(cuerpo)); if (!r.c) throw new Error('La mesa no responde. Comprueba que siga abierta y que tengas activada la misma red privada (Tailscale o la wifi).');
+    const r = await pide(`${base}/api/${op}`, ficha, JSON.stringify(cuerpo)); if (!r.c) throw new Error('La mesa no responde. Comprueba que siga abierta y que tengas conexión.');
     let j; try { j = JSON.parse(r.t); } catch { throw new Error('En esa dirección no hay una mesa de Cuarta Silla.'); } if (r.c !== 200) throw Object.assign(new Error(j.error || `La mesa ha respondido ${r.c}`), {c: r.c}); return j;
   }
 
@@ -41,7 +41,9 @@ window.Movil = (() => {
     const h = new Date(), j = {...propias, fecha: `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, origen: 'Scryfall', baneadas: [...new Set(ban.map(n => N.find(n)?.name || n))].sort(), gameChangers: gc}; delete j.desbaneadas; pon('reglas', j); N.ponReglas(j);
   }
 
-  const estadoDe = () => ({version: VERSION, installed: true, cards: cuantas, loading: cargando, error: fallo, phase: '', percent: -1, forgeVersion: '', player: cfg.player || '', lastHost: cfg.lastHost || '', rulesDate: N.reglas?.date, rulesOrigin: N.reglas?.origin, actualiza: {auto: cfg.auto !== false, ...act, mirado: cfg.mirado || 0}});
+  /* La versión web vive en la misma dirección que las cuentas */
+  const WEB = !!Nativo.web, NUBE = WEB ? location.origin : 'https://jugar.cuartasilla.workers.dev';
+  const estadoDe = () => ({version: VERSION, nube: NUBE, installed: true, cards: cuantas, loading: cargando, error: fallo, phase: '', percent: -1, forgeVersion: '', player: cfg.player || '', lastHost: cfg.lastHost || '', rulesDate: N.reglas?.date, rulesOrigin: N.reglas?.origin, actualiza: {auto: cfg.auto !== false, ...act, mirado: cfg.mirado || 0}});
   // ---- Versiones nuevas: Android comprueba la firma y descarga; instalar siempre lo confirma la persona ----
   const act = {estado: '', nueva: '', notas: '', error: '', lista: ''};
   async function busca() {
@@ -49,12 +51,14 @@ window.Movil = (() => {
     if (r.c !== 200) { act.error = r.t || 'No he podido buscar actualizaciones.'; return; } const j = JSON.parse(r.t); cfg.mirado = Date.now(); pon('ajustes', cfg); act.lista = act.nueva = j.version || ''; act.notas = j.notas || '';
   }
   async function instala() { const r = await new Promise(ok => { const id = ++sig; esperan[id] = ok; Nativo.instala(id); }); if (r.c !== 200) throw new Error(r.t || 'No se ha podido instalar.'); }
-  const alArrancar = () => { if (cfg.auto !== false) busca().catch(() => {}); };
+  const alArrancar = () => { if (!WEB && cfg.auto !== false) busca().catch(() => {}); };
   async function api(op, b) {
     const [k, q] = op.split('?'), p = Object.fromEntries(new URLSearchParams(q || '')); if (k !== 'status' && !cuantas) throw new Error('Aún estoy leyendo las cartas. Prueba en unos segundos.');
     switch (k) {
       case 'status': return estadoDe();
       case 'decks': return lista();
+      case 'todos': return Object.keys(todos()).map(mazo);
+      case 'sesion': if (b) { if ('sesion' in b) pon('sesion', b.sesion); if (b.sinc) pon('sinc', b.sinc); } return {sesion: lee('sesion', null), sinc: lee('sinc', null)};
       case 'deck': return b ? guarda(b) : mazo(p.file);
       case 'delete': { const m = todos(); delete m[b.file]; pon('mazos', m); return lista(); }
       case 'analyze': return N.analyze({commander: b.commander, main: b.main, side: b.side});
@@ -135,10 +139,10 @@ window.Movil = (() => {
     <div class="deckpick"><div><label for="pn">Tu nombre en la mesa</label><input id="pn" maxlength="24" autocomplete="nickname" value="${esc(cfg.player || '')}" placeholder="Alex"></div>
     <div><label for="pd">Mazo</label><select id="pd">${l.length ? '' : '<option value="">No tienes mazos</option>'}${l.map(d => `<option value="${esc(d.file)}" ${d.file === elegido ? 'selected' : ''}>${esc(d.name)}${d.legal ? '' : ' (por revisar)'}</option>`).join('')}</select></div></div>
     ${conMotor() ? `<h2 style="margin-top:24px">Contra bots, en este móvil</h2><p class="soft">No necesita ordenador ni conexión. La primera vez tarda más en prepararse.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><button class="${hay ? '' : 'main'} ancho" id="solo">Jugar contra bots</button>` : ''}
-    <section id="amigos" class="zona"></section><h2 style="margin-top:28px">Unirse con un enlace</h2>
-    <div style="margin-top:14px"><label for="ad">Enlace de la mesa</label><input id="ad" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(cfg.lastHost || '')}" placeholder="https://mesa.algo.workers.dev/AB12CD34/"></div>
+    ${Cuenta.invita()}<section id="amigos" class="zona"></section><h2 style="margin-top:28px">Unirse con un enlace</h2>
+    <div style="margin-top:14px"><label for="ad">Enlace de la mesa</label><input id="ad" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(cfg.lastHost || '')}" placeholder="https://mesa.cuartasilla.workers.dev/AB12CD34/"></div>
     <button class="${hay || conMotor() ? '' : 'main'} ancho" id="join">Unirme a la mesa</button>
-    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador y te pasa el enlace; después queda guardada en Amigos. Si no estáis en la misma wifi, activa Tailscale en el móvil antes de unirte. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
+    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador y te pasa el enlace; después queda guardada en Amigos. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
     $('#pd').onchange = e => { elegido = e.target.value; api('settings', {mazo: elegido}); }; $('#pn').onchange = e => api('settings', {player: e.target.value.trim()});
     if (hay) { $('#vol').onclick = () => Nativo.vuelveMesa(); $('#dej').onclick = () => { if (enMotor) { enMotor = false; Nativo.paraMotor(); } Nativo.dejaMesa(); setTimeout(() => jugar(), 150); }; }
     if ($('#solo')) $('#solo').onclick = run(async e => {
@@ -146,18 +150,18 @@ window.Movil = (() => {
       try { await api('settings', {player: n, mazo: elegido}); await solo(n, elegido, +$('#riv').value, t => { b.textContent = t + '…'; }); } catch (x) { enMotor = false; Nativo.paraMotor(); throw x; } finally { b.disabled = false; b.textContent = 'Jugar contra bots'; }
     });
     const quien = () => { const n = $('#pn').value.trim(); if (!n) { $('#pn').focus(); throw new Error('Escribe tu nombre: sirve para recuperar tu sitio si te desconectas.'); } if (!elegido) throw new Error('Elige un mazo. Puedes importarlo desde Mazos.'); return n; };
-    sentar = async (c, b) => { const n = quien(), t = b.textContent; b.disabled = true; b.textContent = 'Entrando…'; try { await api('settings', {player: n, mazo: elegido}); await entraEn(c, n, elegido); } finally { b.disabled = false; b.textContent = t; } }; pintaAmigos(); miraAmigos();
+    sentar = async (c, b) => { const n = quien(), t = b.textContent; b.disabled = true; b.textContent = 'Entrando…'; try { await api('settings', {player: n, mazo: elegido}); const g = amigos.find(a => a.grupo && a.codigo === c); if (g) await une(g.enlace, n, elegido, true); else await entraEn(c, n, elegido); } finally { b.disabled = false; b.textContent = t; } }; pintaAmigos(); miraAmigos();
     $('#join').onclick = run(async e => {
       const n = quien(); if (!$('#ad').value.trim()) { $('#ad').focus(); throw new Error('Pega el enlace de la mesa.'); }
       const b = e.target; b.disabled = true; b.textContent = 'Entrando en la mesa…'; try { await api('settings', {player: n, mazo: elegido}); await une($('#ad').value, n, elegido); } finally { b.disabled = false; b.textContent = 'Unirme a la mesa'; }
     });
   }
   function ajustes() {
-    const f = N.reglas?.date; vista.innerHTML = `<div class="page">${novedad()}<h1>Ajustes</h1>
-    <section class="set"><h2>Actualizaciones</h2><div>${bloqueVersion()}</div></section>
+    const f = N.reglas?.date; vista.innerHTML = `<div class="page">${novedad()}<h1>Ajustes</h1>${Cuenta.bloque()}
+    ${WEB ? '' : `<section class="set"><h2>Actualizaciones</h2><div>${bloqueVersion()}</div></section>`}
     <section class="set"><h2>Baneadas y Game Changers</h2><div><p>Listas del ${esc(f ? new Date(f + 'T12:00').toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'}) : '—')}.<br><span class="soft small">${esc(N.reglas?.origin || '')}</span></p><p>En la partida cuenta la lista de quien crea la mesa.</p><button id="reg" ${cuantas ? '' : 'disabled'}>Actualizar desde Scryfall</button></div></section>
-    <section class="set"><h2>Copia de tus mazos</h2><div><p>Los mazos se guardan en este móvil. Si desinstalas la app, se pierden.</p><button id="cop" ${cuantas ? '' : 'disabled'}>Compartir todos los mazos</button></div></section>
-    <p class="soft small" style="margin-top:20px">Cuarta Silla ${VERSION} para móvil, con ${cuantas.toLocaleString('es')} cartas. Proyecto personal sin relación con Wizards of the Coast. Imágenes: Scryfall. Cartas y motor de reglas: Forge (GPL-3.0).</p></div>`;
+    <section class="set"><h2>Copia de tus mazos</h2><div><p>${Cuenta.dentro ? 'Tus mazos están en este aparato y en tu cuenta.' : WEB ? 'Los mazos se guardan en este navegador. Si borras sus datos, se pierden.' : 'Los mazos se guardan en este móvil. Si desinstalas la app, se pierden.'}</p><button id="cop" ${cuantas ? '' : 'disabled'}>Compartir todos los mazos</button></div></section>
+    <p class="soft small" style="margin-top:20px">Cuarta Silla ${VERSION} ${WEB ? 'en la web' : 'para móvil'}, con ${cuantas.toLocaleString('es')} cartas. Proyecto personal sin relación con Wizards of the Coast. Imágenes: Scryfall. Cartas y motor de reglas: Forge (GPL-3.0).</p></div>`;
     $('#reg').onclick = run(async e => { e.target.disabled = true; try { await reglas(); ajustes(); aviso('Listas actualizadas.'); } finally { e.target.disabled = false; } });
     $('#cop').onclick = () => { const m = Object.values(todos()), L = o => Object.entries(o).map(([n, q]) => `${q} ${n}`).join('\n'); if (!m.length) return aviso('Todavía no tienes mazos.'); Nativo.comparte(m.map(d => `===== ${d.name} =====\nCommander\n${d.commander.map(c => '1 ' + c).join('\n')}\n\nDeck\n${L(d.main)}${Object.keys(d.side).length ? '\n\nSideboard\n' + L(d.side) : ''}`).join('\n\n\n'), 'Mazos de Cuarta Silla'); };
   }
@@ -170,8 +174,8 @@ window.Movil = (() => {
   }
   const listo = (async () => {
     try { const [c, r] = await Promise.all(['cartas.json', 'reglas.json'].map(f => fetch(f).then(x => x.json()))); propias = r; const g = lee('reglas', null); N.carga(c, g && g.fecha >= r.fecha ? g : r); cuantas = N.db.cartas.filter(x => x.b & 1).length; cargando = ''; setTimeout(N.calienta, 1500); }
-    catch (e) { console.error(e); cargando = ''; fallo = 'No he podido leer las cartas. Vuelve a instalar la app.'; }
+    catch (e) { console.error(e); cargando = ''; fallo = WEB ? 'No he podido bajar las cartas. Recarga la página.' : 'No he podido leer las cartas. Vuelve a instalar la app.'; }
     await estado(); setTimeout(mira, 100); setTimeout(alArrancar, 3000); setInterval(alArrancar, 6 * 3600e3);
   })();
-  return {api, vuelta, instala, ocupado: () => Nativo.enMesa(), motorCaido, jugar, ajustes, mira, copia: t => Nativo.copia(t), comparte: (t, n) => Nativo.comparte(t, n), vuelve: () => { if (location.hash.startsWith('#jugar') && cuantas) jugar(); }, sinMesa: () => aviso('No puedo abrir la mesa. Comprueba que siga abierta y tu conexión.'), listo};
+  return {api, vuelta, instala, nube: pide, ocupado: () => Nativo.enMesa(), motorCaido, jugar, ajustes, mira, copia: t => Nativo.copia(t), comparte: (t, n) => Nativo.comparte(t, n), vuelve: () => { if (location.hash.startsWith('#jugar') && cuantas) jugar(); }, sinMesa: () => aviso('No puedo abrir la mesa. Comprueba que siga abierta y tu conexión.'), listo};
 })();

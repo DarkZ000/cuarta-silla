@@ -10,8 +10,8 @@ V=$(sed -n 's/.*VERSION = "\([0-9.]*\)".*/\1/p' "$RAIZ/src/cuartasilla/App.java"
 [ -f "$RAIZ/cuarta-silla.jar" ] || { echo "Compila antes el launcher con construir.sh"; exit 1; }
 mkdir -p "$T/x" "$T/a/web" "$T/c" "$T/d" "$T/f"
 javac --release 17 -d "$T/x" -cp "$RAIZ/cuarta-silla.jar" Exportar.java
-java -cp "$T/x:$RAIZ/cuarta-silla.jar" cuartasilla.Exportar "$RES" "$T/a/web/cartas.json"
-cp "$RAIZ/web/estilo.css" "$RAIZ/web/app.js" "$RAIZ/web/icono.svg" "$RAIZ/web/reglas.json" "$RAIZ/web/firma.pub" "$RAIZ"/web/*.woff2 "$T/a/web/"; cp web/index.html web/nucleo.js "$T/a/web/"; sed "s/%VERSION%/$V/" web/movil.js > "$T/a/web/movil.js"
+java -cp "$T/x:$RAIZ/cuarta-silla.jar" cuartasilla.Exportar "$RES" "$T/a/web/cartas.json"; gzip -9nc "$T/a/web/cartas.json" > "$RAIZ/cartas.json.gz" # para la versión web
+cp "$RAIZ/web/estilo.css" "$RAIZ/web/app.js" "$RAIZ/web/cuenta.js" "$RAIZ/web/icono.svg" "$RAIZ/web/reglas.json" "$RAIZ/web/firma.pub" "$RAIZ"/web/*.woff2 "$T/a/web/"; cp web/index.html web/nucleo.js "$T/a/web/"; sed "s/%VERSION%/$V/" web/movil.js > "$T/a/web/movil.js"
 # Con MOTOR=<motor.jar de filtrar.py> la app lleva dentro el motor de reglas. Con PRUEBAS=1 sale además como app aparte, para probarla
 M=AndroidManifest.xml; SALE="$RAIZ/CuartaSilla.apk"; cp -r java "$T/java"; cp -r res "$T/res"
 if [ -n "$MOTOR" ]; then

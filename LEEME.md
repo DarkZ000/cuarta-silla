@@ -17,7 +17,7 @@ Tus amigos no instalan nada: abren el enlace, escriben su nombre y pegan su list
 
 ## Amigos
 
-El enlace de tus mesas es siempre el mismo, así que basta con pasarlo una vez.
+Con cuenta, los de tu grupo salen solos en **Amigos**. Lo que sigue es para quien no la tenga: el enlace de tus mesas es siempre el mismo, así que basta con pasarlo una vez.
 
 1. Quien crea las mesas pulsa **Jugar → Copiar mi enlace** y lo pasa al grupo.
 2. Los demás pulsan **Añadir amigo** y lo pegan. Si se unen a una mesa con el enlace, se guarda solo.
@@ -25,26 +25,29 @@ El enlace de tus mesas es siempre el mismo, así que basta con pasarlo una vez.
 
 El aviso sale con el launcher o la app abiertos; con todo cerrado no llega ninguna notificación. Quien entra desde el navegador puede guardar el enlace en favoritos. Para que alguien deje de ver tus mesas, cambia el enlace en **Ajustes → Tu enlace** y pasa el nuevo a los demás. Todos necesitan la versión 0.6.0 o posterior.
 
-## Jugar sin Tailscale: el puente
+## Tu cuenta
 
-El puente es un pequeño servicio en internet, en una cuenta gratuita de Cloudflare. La partida sigue en el ordenador de quien crea la mesa; el puente solo pasa los mensajes. Lo pone en marcha una persona del grupo, una vez:
+Con una cuenta, tus mazos son los mismos en el ordenador, en el móvil y en la web, y ves las mesas abiertas de tu grupo sin pasar enlaces. También es lo que permite que a tus mesas se entre desde cualquier sitio, sin Tailscale ni abrir puertos.
 
-1. Crea una cuenta gratuita en [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Abre [las claves de tu cuenta](https://dash.cloudflare.com/?to=/:account/api-tokens) y pulsa **Create Token**. Elige **Edit Cloudflare Workers** en el desplegable **Custom** de **Permission policies**, y limita la clave a tu cuenta.
-3. En GitHub, en **Settings → Secrets and variables → Actions**, guarda esa clave con el nombre `CLOUDFLARE`.
-4. En el launcher, **Ajustes → Jugar sin Tailscale → Copiar clave para GitHub**. Guárdala en el mismo sitio con el nombre `PUENTE`.
-5. En GitHub, **Actions → Poner en marcha el puente → Run workflow**. Al terminar enseña la dirección.
-6. Pega la dirección en el launcher y pulsa **Conectar**.
+- **Para entrar en el grupo** hace falta una invitación. Quien lo administra la crea en **Ajustes → Invitar amigos**; al abrir el enlace se elige nombre y contraseña.
+- **En cada aparato**, entra en **Ajustes → Tu cuenta**. Los mazos se sincronizan solos. Si cambias el mismo mazo en dos aparatos sin conexión, se guardan los dos.
+- **Si alguien olvida su contraseña**, quien administra crea un enlace en **Ajustes → Alguien ha olvidado la suya**.
 
-Desde entonces, **Jugar → Copiar mi enlace** da un enlace que sirve desde cualquier sitio. Quien solo entra a jugar no tiene que hacer nada más. Si otra persona también va a crear mesas, pásale en privado **Ajustes → Copiar invitación**: lleva la clave.
+La contraseña nunca sale de tu aparato: lo que se envía es una llave calculada a partir de ella. Sin cuenta todo sigue funcionando como antes, con los mazos guardados solo en ese aparato.
 
-El plan gratuito tiene un cupo diario. Si se agotase, el puente dejaría de funcionar hasta el día siguiente, sin coste, y podríais seguir con Tailscale.
+## Jugar desde la web
 
-## Jugar desde casas distintas con Tailscale
+En [jugar.cuartasilla.workers.dev](https://jugar.cuartasilla.workers.dev) tienes tus mazos, el editor y las mesas de tus amigos sin instalar nada, también en iPhone. En Safari, **Compartir → Añadir a pantalla de inicio** la deja a mano. Las mesas se crean desde el ordenador, con el launcher; los bots sin ordenador solo están en la app de Android.
 
-Lo más sencillo es que todos instaléis [Tailscale](https://tailscale.com/download) y unáis los equipos a la misma red. La dirección aparece sola en **Jugar**.
+## Cómo llegan tus amigos a tu mesa
 
-Sin Tailscale, quien crea la mesa tiene que abrir el puerto TCP 36743 en su router y en su cortafuegos. En ese caso la conexión no va cifrada.
+La partida corre en el ordenador de quien la crea. Un pequeño servicio en Cloudflare, el puente, solo pasa los mensajes; la dirección ya viene puesta. El plan gratuito tiene un cupo diario: si se agotase, dejaría de funcionar hasta el día siguiente, sin coste.
+
+Siguen sirviendo la misma wifi, [Tailscale](https://tailscale.com/download) y abrir el puerto TCP 36743 en el router; en este último caso la conexión no va cifrada. Para que tus mesas no salgan a internet, **Ajustes → Tus mesas en internet → Dejar de usarlo**.
+
+### Montar un puente propio
+
+Solo si no eres de este grupo. En tu copia del repositorio cambia las direcciones `cuartasilla.workers.dev` y el nombre del repositorio en `cuentas/cuentas.js`; guarda en GitHub, en **Settings → Secrets and variables → Actions**, una clave de Cloudflare con la plantilla **Edit Cloudflare Workers** (`CLOUDFLARE`) y la clave que da el launcher en **Ajustes → Usar otro puente → Copiar mi clave** (`PUENTE`), y ejecuta **Actions → Poner en marcha el puente**. La primera cuenta se crea desde ese launcher y es la que administra.
 
 ## En la mesa
 
@@ -72,9 +75,9 @@ Con «Jugar desde el móvil» se abre una mesa para que entres tú solo desde la
 
 **Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar con amigos, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla. La mesa la sigue creando alguien desde el ordenador, con el launcher 0.3.0 o posterior.
 
-**iPhone:** abre el enlace de la mesa en Safari y pega ahí tu mazo.
+**iPhone:** usa la [versión web](https://jugar.cuartasilla.workers.dev).
 
-Fuera de casa, activa Tailscale en el móvil antes de unirte. Mantén pulsada una carta para verla en grande. El botón Atrás vuelve a tus mazos sin abandonar la partida.
+Mantén pulsada una carta para verla en grande. El botón Atrás vuelve a tus mazos sin abandonar la partida.
 
 ## Actualizaciones
 

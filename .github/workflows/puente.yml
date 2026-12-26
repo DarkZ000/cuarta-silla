@@ -9,7 +9,7 @@ concurrency: puente
 defaults:
   run:
     shell: bash
-    working-directory: puente
+    working-directory: .
 jobs:
   puente:
     runs-on: ubuntu-24.04
@@ -27,7 +27,7 @@ jobs:
           CUENTA: ${{ secrets.CUENTA }}
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta el secreto CLOUDFLARE. Está en Settings > Secrets and variables > Actions."; exit 1; }
-          [ "${#PUENTE}" -ge 12 ] || { echo "::error::Falta el secreto PUENTE. Cópialo del launcher: Ajustes > Jugar sin Tailscale > Copiar clave para GitHub."; exit 1; }
+          [ "${#PUENTE}" -ge 12 ] || { echo "::error::Falta el secreto PUENTE. Cópialo del launcher: Ajustes > Usar otro puente > Copiar mi clave."; exit 1; }
           A=https://api.cloudflare.com/client/v4; pide() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
           R=$(pide "$A/accounts"); if [ -n "$CUENTA" ]; then R=$(pide "$A/accounts/$CUENTA/workers/subdomain" | jq --arg c "$CUENTA" '{success: (.success or ([.errors[]?.code] | index(10007) != null)), result: [{id: $c}]}'); fi
           [ "$(jq -r .success <<<"$R")" = true ] || { echo "::error::Cloudflare no acepta la clave. Crea otra con la plantilla «Edit Cloudflare Workers» y guárdala en el secreto CLOUDFLARE."; exit 1; }
@@ -43,15 +43,18 @@ jobs:
         env:
           PUENTE: ${{ secrets.PUENTE }}
         run: |
-          npx --yes wrangler@4.177.0 deploy
-          printf '%s' "$PUENTE" | npx --yes wrangler@4.177.0 secret put PUENTE
+          W="npx --yes wrangler@4.177.0"; sed '/^# Para saber/,$d' puente/wrangler.toml > puente/solo.toml
+          # El puente y las cuentas se necesitan el uno al otro: la primera vez, el puente se publica antes sin ellas
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$URL/_puente")" != 403 ]; then $W deploy --config puente/solo.toml; fi
+          $W deploy --config cuentas/wrangler.toml; $W deploy --config puente/wrangler.toml
+          printf '%s' "$PUENTE" | $W secret put PUENTE --config puente/wrangler.toml
       - name: Comprobar que contesta
         env:
           PUENTE: ${{ secrets.PUENTE }}
         run: |
           for i in $(seq 1 36); do
             if curl -sf --max-time 10 -H "X-Clave: $PUENTE" "$URL/_puente" | grep -q '"puente"'; then
-              printf '## El puente funciona\n\nCopia esta dirección y pégala en el launcher, en **Ajustes > Jugar sin Tailscale**:\n\n```\n%s\n```\n' "$URL" >> "$GITHUB_STEP_SUMMARY"; echo "::notice title=Dirección del puente::$URL"; exit 0
+              printf '## El puente funciona\n\nCopia esta dirección y pégala en el launcher, en **Ajustes > Usar otro puente**:\n\n```\n%s\n```\n' "$URL" >> "$GITHUB_STEP_SUMMARY"; echo "::notice title=Dirección del puente::$URL"; exit 0
             fi; sleep 5
           done
           echo "::error::El puente está publicado en $URL, pero todavía no contesta. Vuelve a probar en unos minutos."; exit 1

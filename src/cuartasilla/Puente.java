@@ -18,41 +18,63 @@ final class Puente {
     private volatile WebSocket ws; private volatile boolean quiero; volatile boolean conectado; volatile String error = ""; private volatile long pong; private Thread hilo;
     Puente(Map<String, Object> cfg, Runnable guarda) { this.cfg = cfg; this.guarda = guarda; }
 
-    String url() { return Json.str(cfg.get("puente")); }
+    /** El puente y las cuentas del grupo. Vienen de serie; lo que hace falta para abrir mesas es una cuenta. */
+    static final String MESAS = System.getProperty("cuartasilla.mesas", "https://mesa.cuartasilla.workers.dev"), NUBE = System.getProperty("cuartasilla.nube", "https://jugar.cuartasilla.workers.dev");
+    String url() { String u = Json.str(cfg.get("puente")); return u.isEmpty() ? MESAS : u; }
+    boolean apagado() { return Boolean.TRUE.equals(cfg.get("puenteNo")); }
+    /** Llave de la cuenta con la que se ha entrado. Solo se envía al puente de serie, que es quien la entiende. */
+    String ficha() { return url().equals(MESAS) ? Json.str(Json.obj(cfg.get("sesion")).get("token")) : ""; }
     String clave() { return Json.str(cfg.get("puenteClave")); }
     /** La dirección pública de mi mesa, o vacío si no hay puente. */
-    String mesa(String codigo) { return url().isEmpty() || clave().isEmpty() ? "" : url() + "/" + codigo; }
+    String mesa(String codigo) { return apagado() || clave().isEmpty() && ficha().isEmpty() || clave().isEmpty() && !url().equals(MESAS) ? "" : url() + "/" + codigo; }
     /** La clave la elige este launcher; quien pone en marcha el puente la guarda también en GitHub. */
     synchronized String nuevaClave() { if (clave().isEmpty()) { cfg.put("puenteClave", Amigos.nuevo(28)); guarda.run(); } return clave(); }
     private synchronized String llave() { if (Json.str(cfg.get("puenteLlave")).isEmpty()) { cfg.put("puenteLlave", Amigos.nuevo(32)); guarda.run(); } return Json.str(cfg.get("puenteLlave")); }
 
     /** Guarda el puente tras comprobar que contesta. Vale la dirección a secas, o la invitación con la clave detrás de #. */
     void pon(String t) throws Exception {
-        t = t.trim(); if (t.isEmpty()) { cfg.put("puente", ""); guarda.run(); return; } if (!t.contains("://")) t = "https://" + t;
+        t = t.trim(); if (t.isEmpty()) { cfg.put("puenteNo", true); guarda.run(); cierra(); return; } if (!t.contains("://")) t = "https://" + t;
         var m = INVITA.matcher(t); if (!m.matches()) throw new App.Bad("Esa dirección no parece la del puente. Debe ser como https://mesa.algo.workers.dev");
         String c = m.group(2) == null ? clave() : m.group(2); if (c.isEmpty()) throw new App.Bad("Falta la clave. Crea una aquí, o pide la invitación completa a quien puso en marcha el puente.");
         HttpResponse<String> r; try { r = Forge.HTTP.send(HttpRequest.newBuilder(URI.create(m.group(1) + "/_puente")).timeout(Duration.ofSeconds(15)).header("X-Clave", c).build(), HttpResponse.BodyHandlers.ofString()); }
         catch (java.io.IOException e) { throw new App.Bad("El puente no contesta. Comprueba la dirección. Si acabas de ponerlo en marcha, espera un minuto."); }
         if (r.statusCode() == 403) throw new App.Bad("El puente contesta, pero la clave no coincide con la que tiene guardada."); if (r.statusCode() != 200 || !r.body().contains("\"puente\"")) throw new App.Bad("En esa dirección no hay un puente de Cuarta Silla.");
-        cfg.put("puente", m.group(1)); cfg.put("puenteClave", c); guarda.run();
+        cfg.put("puente", m.group(1).equals(MESAS) ? "" : m.group(1)); cfg.put("puenteClave", c); cfg.remove("puenteNo"); guarda.run();
     }
 
-    synchronized void abre(String codigo) { cierra(); String u = mesa(codigo); if (u.isEmpty()) return; quiero = true; error = ""; hilo = new Thread(() -> mantiene(u), "puente"); hilo.setDaemon(true); hilo.start(); }
-    synchronized void cierra() { quiero = false; conectado = false; WebSocket w = ws; ws = null; if (hilo != null) hilo.interrupt(); hilo = null; if (w != null) w.sendClose(1000, "").exceptionally(e -> null).thenRun(w::abort); }
+    void enciende() { cfg.remove("puenteNo"); guarda.run(); }
+    private volatile String codigo = "";
+    synchronized void abre(String codigo) { cierra(); String u = mesa(codigo); if (u.isEmpty()) return; this.codigo = codigo; quiero = true; error = ""; hilo = new Thread(() -> mantiene(u), "puente"); hilo.setDaemon(true); hilo.start(); Thread p = new Thread(() -> presenta(hilo), "presencia"); p.setDaemon(true); p.start(); }
+
+    /** Mientras la mesa está en internet, el grupo la ve abierta y con quién. Solo se avisa cuando algo cambia o para que no caduque. */
+    private void presenta(Thread de) {
+        String dicho = ""; long cuando = 0;
+        while (quiero && hilo == de) {
+            try { Thread.sleep(cuando == 0 ? 1500 : 5000); if (!conectado || hilo != de) continue; if (ficha().isEmpty()) return;
+                HttpResponse<String> r = LOCAL.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + Forge.PUERTO + "/api/hola")).timeout(Duration.ofSeconds(5)).POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("codigo", codigo)))).build(), HttpResponse.BodyHandlers.ofString()); if (r.statusCode() != 200) continue;
+                Map<String, Object> m = Json.obj(Json.parse(r.body())), d = new LinkedHashMap<>(); d.put("codigo", codigo); d.put("jugando", Boolean.TRUE.equals(m.get("jugando"))); d.put("plazas", Json.num(m.get("plazas"), 6)); d.put("sillas", Json.strings(m.get("sillas"))); String t = Json.write(d);
+                if (t.equals(dicho) && System.currentTimeMillis() - cuando < 90_000) continue; if (di(t)) { dicho = t; cuando = System.currentTimeMillis(); } else cuando = Math.max(cuando, 1);
+            } catch (InterruptedException e) { return; } catch (Exception e) { cuando = Math.max(cuando, 1); }
+        }
+    }
+    private boolean di(String t) throws Exception { return Forge.HTTP.send(HttpRequest.newBuilder(URI.create(NUBE + "/api/presencia")).timeout(Duration.ofSeconds(8)).header("Content-Type", "application/json").header("X-Ficha", ficha()).POST(HttpRequest.BodyPublishers.ofString(t)).build(), HttpResponse.BodyHandlers.discarding()).statusCode() == 200; }
+
+    synchronized void cierra() { if (quiero && !ficha().isEmpty()) try { Forge.HTTP.sendAsync(HttpRequest.newBuilder(URI.create(NUBE + "/api/presencia")).timeout(Duration.ofSeconds(4)).header("Content-Type", "application/json").header("X-Ficha", ficha()).POST(HttpRequest.BodyPublishers.ofString("{\"codigo\":\"\"}")).build(), HttpResponse.BodyHandlers.discarding()).get(4, TimeUnit.SECONDS); } catch (Exception e) { /* caduca sola en dos minutos */ }
+        quiero = false; conectado = false; WebSocket w = ws; ws = null; if (hilo != null) hilo.interrupt(); hilo = null; if (w != null) w.sendClose(1000, "").exceptionally(e -> null).thenRun(w::abort); }
 
     private void mantiene(String u) {
         Thread yo = Thread.currentThread(); int falla = 0;
         while (quiero && hilo == yo) {
             Oyente o = new Oyente();
             try {
-                WebSocket w = Forge.HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(15)).header("X-Clave", clave()).header("X-Llave", llave()).buildAsync(URI.create(u.replaceFirst("^http", "ws") + "/_mesa"), o).get(20, TimeUnit.SECONDS);
+                WebSocket w = Forge.HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(15)).header("X-Clave", clave()).header("X-Cuenta", ficha()).header("X-Llave", llave()).buildAsync(URI.create(u.replaceFirst("^http", "ws") + "/_mesa"), o).get(20, TimeUnit.SECONDS);
                 ws = w; pong = System.currentTimeMillis(); conectado = true; error = ""; falla = 0;
                 while (quiero && !o.fin.isDone()) { try { o.fin.get(20, TimeUnit.SECONDS); } catch (TimeoutException e) { if (System.currentTimeMillis() - pong > 65_000) break; o.manda(() -> w.sendPing(ByteBuffer.allocate(0))); } }
                 w.abort(); if (o.sustituida) { error = "Otra copia del launcher ha abierto esta mesa."; quiero = false; }
             } catch (InterruptedException e) { break; }
             catch (ExecutionException e) {
                 int c = e.getCause() instanceof WebSocketHandshakeException h ? h.getResponse().statusCode() : 0;
-                error = c == 403 ? "La clave del puente ya no vale." : c == 409 ? "Ese código de mesa ya lo usa otra persona. Cambia tu enlace en Ajustes." : "No llego al puente. Sigo intentándolo."; if (c == 403 || c == 409) quiero = false;
+                error = c == 403 ? "Entra otra vez con tu cuenta en Ajustes." : c == 409 ? "Ese código de mesa ya lo usa otra persona. Cambia tu enlace en Ajustes." : "No llego al puente. Sigo intentándolo."; if (c == 403 || c == 409) quiero = false;
             } catch (Exception e) { error = "No llego al puente. Sigo intentándolo."; }
             finally { o.envio.shutdownNow(); if (hilo == yo) conectado = false; }
             if (!quiero) break; try { Thread.sleep(Math.min(20_000, 800L << Math.min(5, falla++))); } catch (InterruptedException e) { break; }

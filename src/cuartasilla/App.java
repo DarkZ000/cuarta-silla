@@ -14,11 +14,11 @@ import java.util.stream.*;
 
 /** Servidor local (solo accesible desde este ordenador) que sirve la interfaz y conecta con Forge. */
 public final class App {
-    static final String VERSION = "0.5.0"; static final int FORGE_PORT = 36743;
+    static final String VERSION = "0.6.0"; static final int FORGE_PORT = 36743;
     final Path home; final Forge forge; final String token; int port;
     volatile CardDb db; volatile Rules rules; volatile String loading = "", loadError = "";
     Map<String, Object> cfg = new LinkedHashMap<>();
-    final Imagenes imagenes; final Actualiza actualiza; private HttpServer servidor;
+    final Imagenes imagenes; final Actualiza actualiza; final Amigos amigos; private HttpServer servidor;
     boolean auto() { return !Boolean.FALSE.equals(cfg.get("auto")); }
 
     App(Path home) throws IOException {
@@ -26,7 +26,7 @@ public final class App {
         byte[] b = new byte[24]; new SecureRandom().nextBytes(b); token = HexFormat.of().formatHex(b);
         Path c = home.resolve("ajustes.json");
         if (Files.exists(c)) try { cfg.putAll(Json.obj(Json.parse(Files.readString(c)))); } catch (Exception e) { System.err.println("Ajustes ilegibles; se empieza de cero."); }
-        forge = new Forge(home); actualiza = new Actualiza(home);
+        forge = new Forge(home); actualiza = new Actualiza(home); amigos = new Amigos(cfg, () -> { try { saveCfg(); } catch (IOException e) { throw new UncheckedIOException(e); } });
         String d = Json.str(cfg.get("forgeDir")); if (!d.isEmpty() && Forge.valid(Path.of(d))) forge.dir = Path.of(d);
         if (forge.dir != null) reload();
     }
@@ -149,19 +149,24 @@ public final class App {
                 forge.play(Json.str(cfg.get("player")), name, Boolean.TRUE.equals(b.get("host")), db == null ? Rules.load(rulesJson(), List.of()) : rules); return json(status());
             }
             case "POST mesa": {
-                Deck d = elegido(b); String n = nombre(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), 0);
+                Deck d = elegido(b); String n = nombre(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), 0, amigos.mio());
                 return json(Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d)));
             }
             case "POST practica": {
                 if (forge.mesaViva()) throw new Bad("Ya tienes una mesa abierta. Ciérrala antes de practicar."); boolean movil = Boolean.TRUE.equals(b.get("movil")); int r = Math.max(1, Math.min(5, Json.num(b.get("rivales"), 3)));
-                Deck d = movil ? null : elegido(b); String n = movil ? "" : nombre(); cards(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), movil ? -r : r);
+                Deck d = movil ? null : elegido(b); String n = movil ? "" : nombre(); cards(); forge.abrirMesa(rules, Boolean.TRUE.equals(b.get("forzar")), movil ? -r : r, Amigos.nuevo(6));
                 return json(movil ? Map.of("movil", true) : Map.of("url", Forge.sentarse("http://127.0.0.1:" + Forge.PUERTO, Map.of("clave", forge.clave, "nombre", n), d)));
             }
             case "POST unirse": {
-                Matcher m = Pattern.compile("^(?:https?://)?([A-Za-z0-9.-]+)(?::(\\d{1,5}))?/?(?:\\?c=([A-Za-z0-9]+))?.*$").matcher(Json.str(b.get("enlace")).trim()); if (!m.matches()) throw new Bad("Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD");
+                if (b.containsKey("amigo")) { String c = Json.str(b.get("amigo")); Deck d = elegido(b); String n = nombre(); return json(Map.of("url", Forge.sentarse("http://" + amigos.sitio(c), Map.of("codigo", c, "nombre", n), d))); }
+                Matcher m = Amigos.ENLACE.matcher(Json.str(b.get("enlace")).trim()); if (!m.matches()) throw new Bad("Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD");
                 if (m.group(3) == null) throw new Bad("Al enlace le falta el código de la mesa. Pide que te lo pasen entero."); Deck d = elegido(b);
-                String u = Forge.sentarse("http://" + m.group(1) + ":" + (m.group(2) == null ? Forge.PUERTO : Integer.parseInt(m.group(2))), Map.of("codigo", m.group(3), "nombre", nombre()), d); cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); return json(Map.of("url", u));
+                String s = m.group(1) + ":" + (m.group(2) == null ? Forge.PUERTO : Integer.parseInt(m.group(2))), u = Forge.sentarse("http://" + s, Map.of("codigo", m.group(3), "nombre", nombre()), d); cfg.put("lastHost", Json.str(b.get("enlace")).trim()); saveCfg(); amigos.recuerda(s, m.group(3)); return json(Map.of("url", u));
             }
+            case "GET amigos": return json(q.containsKey("mira") ? amigos.mira(false) : amigos.lista());
+            case "POST amigo": amigos.pon(Json.str(b.get("enlace")), Json.str(b.get("nombre")), Json.str(b.get("codigo"))); return json(amigos.mira(true));
+            case "POST quitaamigo": amigos.quita(Json.str(b.get("codigo"))); return json(amigos.lista());
+            case "POST nuevocodigo": if (forge.mesaViva()) throw new Bad("Tienes una mesa abierta. Ciérrala antes de cambiar tu enlace."); amigos.cambia(); return json(status());
             case "POST cerrarmesa": forge.cerrarMesa(); return json(status());
             case "GET net": return json(net());
             case "GET publicip": return json(Map.of("ip", publicIp()));
@@ -187,7 +192,7 @@ public final class App {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("version", VERSION); m.put("installed", Forge.valid(forge.dir)); m.put("forgeVersion", forge.version()); m.put("forgeDir", forge.dir == null ? "" : forge.dir.toString());
         m.put("phase", forge.phase); m.put("percent", forge.percent); m.put("error", forge.error.isEmpty() ? loadError : forge.error); m.put("loading", loading);
-        m.put("cards", db == null ? 0 : db.cards.stream().filter(c -> c.paper).count()); m.put("running", forge.running()); m.put("probada", Forge.PROBADA); m.put("mesa", forge.mesaViva()); m.put("codigo", forge.mesaViva() ? forge.codigo : ""); m.put("practicaMovil", forge.mesaViva() && forge.practica < 0);
+        m.put("cards", db == null ? 0 : db.cards.stream().filter(c -> c.paper).count()); m.put("running", forge.running()); m.put("probada", Forge.PROBADA); m.put("mesa", forge.mesaViva()); m.put("codigo", forge.mesaViva() ? forge.codigo : ""); m.put("miCodigo", amigos.mio()); m.put("practicaMovil", forge.mesaViva() && forge.practica < 0);
         m.put("actualiza", actualiza.json(auto())); m.put("player", Json.str(cfg.get("player"))); m.put("lastHost", Json.str(cfg.get("lastHost"))); m.put("java", System.getProperty("java.version")); m.put("home", home.toString());
         if (rules != null) { m.put("rulesDate", rules.date); m.put("rulesOrigin", rules.origin); }
         return m;
@@ -251,16 +256,7 @@ public final class App {
 
     // ---- Red ----
     Map<String, Object> net() throws SocketException {
-        List<Map<String, Object>> l = new ArrayList<>();
-        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-            if (!n.isUp() || n.isLoopback() || n.getName().matches("(docker|br-|veth|virbr|vbox).*")) continue;
-            for (InetAddress a : Collections.list(n.getInetAddresses())) if (a instanceof Inet4Address && !a.isLinkLocalAddress()) {
-                byte[] x = a.getAddress(); int f = x[0] & 255, s = x[1] & 255;
-                boolean vpn = f == 100 && s >= 64 && s < 128 || n.getName().matches("(?i)(tailscale|zt|wg|tun|ham).*") || String.valueOf(n.getDisplayName()).matches("(?i).*(tailscale|zerotier|wireguard|hamachi|radmin).*");
-                l.add(Map.of("ip", a.getHostAddress(), "kind", vpn ? "vpn" : "lan", "name", n.getName()));
-            }
-        }
-        l.sort(Comparator.comparing((Map<String, Object> m) -> m.get("kind").equals("vpn") ? 0 : 1)); return Map.of("port", FORGE_PORT, "addresses", l);
+        return Map.of("port", FORGE_PORT, "addresses", Comun.direcciones());
     }
     String publicIp() throws Exception {
         HttpResponse<String> r = Forge.HTTP.send(HttpRequest.newBuilder(URI.create("https://checkip.amazonaws.com")).timeout(java.time.Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString());

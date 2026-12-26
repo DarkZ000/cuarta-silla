@@ -78,6 +78,7 @@ public final class Mesa {
                 Map<String, Object> b = post ? Json.obj(Json.parse(new String(Comun.hasta(x.getRequestBody(), 1_000_000), StandardCharsets.UTF_8))) : Map.of();
                 String quien = x.getRemoteAddress().getAddress().getHostAddress(); Object r;
                 if (p.equals("/api/entrar") && post) r = entrar(b, quien);
+                else if (p.equals("/api/hola") && post) r = hola(b, quien);
                 else {
                     Asiento a = silla(x.getRequestHeaders().getFirst("X-Ficha")); a.visto = System.currentTimeMillis();
                     r = switch (p) { case "/api/estado" -> espera(a, Long.parseLong(q.getOrDefault("v", "0"))); case "/api/carta" -> detalle(a, q); case "/api/accion" -> { if (!post) throw new No(405, "Solo POST"); yield accion(a, b); } default -> throw new No(404, "No existe"); };
@@ -89,7 +90,8 @@ public final class Mesa {
                 String n = p.equals("/") ? "mesa.html" : p.substring(1); if (!n.matches("[A-Za-z0-9-]+\\.(html|css|js|woff2|svg)") || n.equals("index.html")) throw new No(404, "No existe");
                 out = res(n); tipo = n.endsWith("html") ? "text/html; charset=utf-8" : n.endsWith("css") ? "text/css; charset=utf-8" : n.endsWith("js") ? "text/javascript; charset=utf-8" : n.endsWith("svg") ? "image/svg+xml" : "font/woff2";
             }
-        } catch (No e) { code = e.c; tipo = "application/json; charset=utf-8"; out = Json.write(Map.of("error", e.getMessage())).getBytes(StandardCharsets.UTF_8); }
+        } catch (Cambio e) { code = 403; tipo = "application/json; charset=utf-8"; out = "{\"error\":\"Ese código ya no vale.\",\"cambio\":true}".getBytes(StandardCharsets.UTF_8); }
+        catch (No e) { code = e.c; tipo = "application/json; charset=utf-8"; out = Json.write(Map.of("error", e.getMessage())).getBytes(StandardCharsets.UTF_8); }
         catch (FileNotFoundException e) { code = 404; out = new byte[0]; }
         catch (IllegalArgumentException e) { code = 400; tipo = "application/json; charset=utf-8"; out = Json.write(Map.of("error", String.valueOf(e.getMessage()))).getBytes(StandardCharsets.UTF_8); }
         catch (Exception | LinkageError e) { e.printStackTrace(); code = 500; tipo = "application/json; charset=utf-8"; out = Json.write(Map.of("error", String.valueOf(e.getMessage()))).getBytes(StandardCharsets.UTF_8); }
@@ -101,6 +103,14 @@ public final class Mesa {
     static Asiento silla(String f) { if (f != null) for (Asiento a : sillas) if (!a.ia && a.ficha.equals(f)) return a; throw new No(401, "Vuelve a entrar en la mesa."); }
     static String nuevaFicha() { byte[] b = new byte[18]; new java.security.SecureRandom().nextBytes(b); return Comun.hex(b); }
 
+    static final class Cambio extends RuntimeException { }
+    /** Para que los amigos vean si la mesa está abierta sin sentarse. Tiene su propio límite de intentos, para no gastar los de entrar. */
+    static Object hola(Map<String, Object> b, String quien) {
+        if (practica > 0) return Map.of(); long[] f = fallos.computeIfAbsent("hola " + quien, k -> new long[2]); long t = System.currentTimeMillis();
+        synchronized (f) { if (t - f[1] > 60_000) { f[0] = 0; f[1] = t; } if (f[0] >= 20) throw new No(429, "Demasiados intentos. Espera un minuto."); if (!codigo.equalsIgnoreCase(Json.str(b.get("codigo")).trim())) { f[0]++; throw new Cambio(); } }
+        Map<String, Object> m = new LinkedHashMap<>(); m.put("mesa", true); m.put("jugando", partida != null); m.put("plazas", PLAZAS); String jefe = ""; List<Object> l = new ArrayList<>(), ips = new ArrayList<>(); for (Asiento a : sillas) { l.add(a.nombre); if (a.anfitrion) jefe = a.nombre; }
+        try { for (Map<String, Object> d : Comun.direcciones()) ips.add(d.get("ip")); } catch (SocketException ignored) { } m.put("anfitrion", jefe); m.put("sillas", l); m.put("ips", ips); return m;
+    }
     static synchronized Object entrar(Map<String, Object> b, String quien) {
         long[] f = fallos.computeIfAbsent(quien, k -> new long[2]); if (f[0] >= 12 && System.currentTimeMillis() - f[1] < 60_000) throw new No(429, "Demasiados intentos. Espera un minuto.");
         boolean host = claveAnfitrion.equals(Json.str(b.get("clave")));

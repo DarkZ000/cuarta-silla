@@ -128,7 +128,7 @@ public final class Principal extends Activity {
         @JavascriptInterface public void pide(final int id, final String url, final String ficha, final String cuerpo) {
             hilos.execute(new Runnable() { @Override public void run() {
                 int c = 0; String t = ""; boolean post = cuerpo != null && !cuerpo.isEmpty();
-                try { if (post ? !url.matches("http://[A-Za-z0-9.-]+:\\d{1,5}/api/(entrar|accion)") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
+                try { if (post ? !url.matches("http://[A-Za-z0-9.-]+:\\d{1,5}/api/(entrar|accion|hola)") : !url.matches("https://(api\\.scryfall\\.com|archidekt\\.com)/.*")) throw new IOException("Dirección no permitida"); Red.Respuesta r = Red.pide(url, ficha, post ? cuerpo : null, url.endsWith("/api/hola") ? 4000 : post ? 12000 : 20000); c = r.codigo; t = r.texto(); } catch (IOException e) { t = String.valueOf(e.getMessage()); }
                 contesta(id, c, t);
             } });
         }
@@ -154,6 +154,7 @@ public final class Principal extends Activity {
         }
         @JavascriptInterface public void vuelveMesa() { runOnUiThread(new Runnable() { @Override public void run() { if (mesa != null) verMesa(); } }); }
         @JavascriptInterface public void dejaMesa() { runOnUiThread(new Runnable() { @Override public void run() { quitaMesa(); } }); }
+        @JavascriptInterface public boolean enMesa() { WebView m = mesa; return m != null && m.getVisibility() == View.VISIBLE; }
         @JavascriptInterface public boolean hayMesa() { return mesa != null; }
         @JavascriptInterface public String compartido() { String t = compartido; compartido = ""; return t; }
         @JavascriptInterface public void copia(final String t) { runOnUiThread(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Cuarta Silla", t)); } }); }

@@ -4,6 +4,7 @@ Commander con tu grupo y con las reglas automáticas. Una persona crea la mesa e
 
 - Editor de mazos con todas las cartas de Forge, en español e inglés. Importa de Archidekt, Moxfield, MTGO y Arena.
 - Partidas de 2 a 6 jugadores, con rivales automáticos si faltan personas.
+- Lista de amigos: ves quién tiene la mesa abierta y entras con un botón, sin cuentas ni servidor central.
 - Práctica contra bots sin conexión, también en el móvil Android y sin ordenador.
 - Se actualiza sola desde las publicaciones de este repositorio.
 

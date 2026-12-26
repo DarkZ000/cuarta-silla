@@ -143,7 +143,7 @@ final class Forge {
 
     /** practica: rivales automáticos de una mesa de práctica; negativo si se va a jugar desde el móvil; 0, mesa normal. */
     int practica;
-    synchronized void abrirMesa(Rules rules, boolean forzar, int rivales) throws Exception {
+    synchronized void abrirMesa(Rules rules, boolean forzar, int rivales, String suCodigo) throws Exception {
         if (mesaViva()) return;
         if (ocupado()) {
             List<ProcessHandle> l = huerfanas(); if (l.isEmpty()) throw new App.Bad("Otro programa está usando el puerto " + PUERTO + ". Si tienes Forge abierto con una partida en red, ciérralo y vuelve a intentarlo.");
@@ -152,7 +152,7 @@ final class Forge {
         } if (!valid(dir)) throw new IOException("Forge no está instalado todavía.");
         if (!version().equals(PROBADA)) throw new IOException("La mesa necesita Forge " + PROBADA + " y tienes la " + version() + ". Instala la versión probada desde Ajustes.");
         syncBans(rules);
-        java.security.SecureRandom r = new java.security.SecureRandom(); StringBuilder c = new StringBuilder(); for (int i = 0; i < 6; i++) c.append("ABCDEFGHJKMNPQRSTUVWXYZ23456789".charAt(r.nextInt(31))); codigo = c.toString();
+        java.security.SecureRandom r = new java.security.SecureRandom(); codigo = suCodigo;
         byte[] b = new byte[24]; r.nextBytes(b); clave = HexFormat.of().formatHex(b);
         Path self = Path.of(Forge.class.getProtectionDomain().getCodeSource().getLocation().toURI()), motor = home.resolve("motor"); Files.createDirectories(motor);
         List<String> cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx3g", "-Dfile.encoding=UTF-8", "-Djava.awt.headless=true", "-Duser.home=" + motor, "-Dmesa.version=" + version()));

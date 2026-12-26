@@ -15,6 +15,16 @@ Commander para jugar con tu grupo, con las reglas automáticas. Quien crea la me
 
 Tus amigos no instalan nada: abren el enlace, escriben su nombre y pegan su lista. Si también usan el launcher, pueden pegar el enlace en **Unirse** y entrar con sus mazos guardados.
 
+## Amigos
+
+El enlace de tus mesas es siempre el mismo, así que basta con pasarlo una vez.
+
+1. Quien crea las mesas pulsa **Jugar → Copiar mi enlace** y lo pasa al grupo.
+2. Los demás pulsan **Añadir amigo** y lo pegan. Si se unen a una mesa con el enlace, se guarda solo.
+3. Cuando esa persona abre una mesa, aparece en **Amigos** con el botón **Entrar**.
+
+El aviso sale con el launcher o la app abiertos; con todo cerrado no llega ninguna notificación. Quien entra desde el navegador puede guardar el enlace en favoritos. Para que alguien deje de ver tus mesas, cambia el enlace en **Ajustes → Tu enlace** y pasa el nuevo a los demás. Todos necesitan la versión 0.6.0 o posterior.
+
 ## Jugar desde casas distintas
 
 Lo más sencillo es que todos instaléis [Tailscale](https://tailscale.com/download) y unáis los equipos a la misma red. La dirección aparece sola en **Jugar**.

@@ -226,17 +226,54 @@ function exportar() {
   const p = () => { const k = $('#fo').value; $('#ex').value = f[k][1]; $('#ayu').textContent = k === 'mtgo' ? 'El comandante va en el banquillo, como pide MTGO.' : k === 'mox' ? 'El comandante es la primera línea. Si la web no lo detecta, márcalo allí.' : ''; }; $('#fo').onchange = p; p();
 }
 
+// ---------- amigos ----------
+/* Cada uno tiene un enlace fijo. Con él guardado, aquí se ve si su mesa está abierta y se entra con un botón */
+let amigos = [], amT, sentar = null;
+const estadoAmigo = a => a.estado === 'abierta' ? a.sillas.length >= a.plazas ? 'Mesa llena' : 'Mesa abierta' : a.estado === 'jugando' ? 'Partida en marcha' : a.estado === 'cambio' ? 'Ha cambiado su enlace. Pídeselo otra vez' : a.estado === 'nada' ? 'Sin mesa abierta' : 'Mirando…';
+function pintaAmigos() {
+  const c = amigos.filter(a => a.estado === 'abierta' && a.sillas.length < a.plazas).length, n = $('nav a[href="#jugar"]'); n.toggleAttribute('data-hay', c > 0); n.title = c ? 'Hay mesas abiertas' : '';
+  const s = $('#amigos'); if (!s || s.querySelector('button.espera')) return; const yo = ($('#pn')?.value || '').trim().toLowerCase();
+  const orden = {abierta: 0, jugando: 1}, h = `<h2>Amigos</h2>${amigos.length ? `<ul class="amigos">${[...amigos].sort((a, b) => (orden[a.estado] ?? 2) - (orden[b.estado] ?? 2) || a.nombre.localeCompare(b.nombre, 'es')).map(a => {
+    const dentro = yo && a.sillas.some(x => x.toLowerCase() === yo), puede = a.estado === 'abierta' && a.sillas.length < a.plazas || dentro;
+    return `<li class="${a.estado}"><div class="grow"><b>${esc(a.nombre)}</b><div class="soft small">${estadoAmigo(a)}${a.sillas.length ? ` · ${a.sillas.map(esc).join(', ')}` : ''}</div></div>${puede ? `<button class="main" data-entra="${esc(a.codigo)}">${dentro ? 'Volver' : 'Entrar'}</button>` : ''}<button data-edita="${esc(a.codigo)}" aria-label="Editar a ${esc(a.nombre)}">Editar</button></li>`; }).join('')}</ul>` : `<p class="soft">Guarda a quien crea las mesas y no hará falta que os paséis el enlace cada vez. Se guarda solo al unirte a su mesa, o puedes añadirlo con su enlace.</p>`}<div class="row"><button data-nuevo>Añadir amigo</button>${st.miCodigo ? '<button data-mio>Copiar mi enlace</button>' : ''}</div>`;
+  if (s.dataset.h === h) return; const f = document.activeElement, k = s.contains(f) && [...f.attributes].find(x => x.name.startsWith('data-')); s.innerHTML = h; s.dataset.h = h; if (k) s.querySelector(`[${k.name}="${CSS.escape(k.value)}"]`)?.focus();
+  s.onclick = run(async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if ('nuevo' in d) return editaAmigo(); if (d.edita) return editaAmigo(amigos.find(a => a.codigo === d.edita)); if ('mio' in d) return miEnlace();
+    if (d.entra) { b.classList.add('espera'); try { await sentar(d.entra, b); } finally { b.classList.remove('espera'); miraAmigos(); } }
+  });
+}
+function editaAmigo(a) {
+  dialogo(`<h2>${a ? 'Editar amigo' : 'Añadir amigo'}</h2><label for="an">Nombre</label><input id="an" maxlength="24" autocomplete="off" value="${esc(a?.nombre || '')}" placeholder="Marta"><label for="ae" style="margin-top:12px">Su enlace</label><input id="ae" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(a?.enlace || '')}" placeholder="http://100.80.12.3:36743/?c=AB12CD34"><p class="soft small" style="margin-top:8px">Lo encuentra en su ordenador, en Jugar, con «Copiar mi enlace». Es siempre el mismo.</p><div class="row end">${a ? '<button data-d="quita">Quitar</button>' : ''}<button data-d="cerrar">Cancelar</button><button class="main" data-d="ok">Guardar</button></div>`, {
+    ok: async (d, b) => { if (!$('#ae').value.trim()) { $('#ae').focus(); throw new Error('Pega su enlace.'); } if (!$('#an').value.trim()) { $('#an').focus(); throw new Error('Escribe su nombre.'); } b.disabled = true; try { amigos = await api('amigo', {nombre: $('#an').value, enlace: $('#ae').value, codigo: a?.codigo || ''}); } finally { b.disabled = false; } d.close(); pintaAmigos(); aviso(a ? 'Guardado.' : 'Amigo guardado.'); },
+    quita: async d => { amigos = await api('quitaamigo', {codigo: a.codigo}); d.close(); pintaAmigos(); }});
+}
+async function miEnlace() {
+  const n = await api('net'), l = n.addresses.map(a => ({...a, u: `http://${a.ip}:${n.port}/?c=${st.miCodigo}`})), t = 'Enlace copiado. Pásalo una vez: es siempre el mismo.';
+  if (!l.length) throw new Error('Este ordenador no está conectado a ninguna red.'); if (l[0].kind === 'vpn' || l.length === 1 && l[0].kind !== 'vpn') { await copiar(l[0].u, l[0].kind === 'vpn' ? t : 'Enlace copiado. Sin Tailscale solo sirve en tu misma wifi.'); return; }
+  dialogo(`<h2>Mi enlace</h2><p>Tu ordenador está en varias redes y ninguna es de Tailscale. Copia el de la red que compartís.</p><ul class="addr">${l.map(a => `<li><div class="grow"><code>${esc(a.ip)}</code></div><button data-d="c" data-u="${esc(a.u)}">Copiar</button></li>`).join('')}</ul><div class="row end"><button data-d="cerrar">Cerrar</button></div>`, {c: async (d, b) => { await copiar(b.dataset.u, t); d.close(); }});
+}
+async function miraAmigos() {
+  clearTimeout(amT); amT = setTimeout(miraAmigos, 60000); const aqui = () => view.startsWith('jugar');
+  if (st.cards && !document.hidden && !M?.ocupado()) try {
+    const antes = Object.fromEntries(amigos.map(a => [a.codigo, a.estado])), l = await api('amigos?mira=1'), abren = l.filter(a => a.estado === 'abierta' && antes[a.codigo] !== 'abierta'); amigos = l; pintaAmigos();
+    if (abren.length && !aqui()) aviso(abren.length > 1 ? `${abren.map(a => a.nombre).join(' y ')} tienen la mesa abierta. Están en Jugar.` : `${abren[0].nombre} tiene la mesa abierta. Está en Jugar.`);
+  } catch { /* sin launcher ya avisa el estado */ }
+  clearTimeout(amT); amT = setTimeout(miraAmigos, aqui() ? 7000 : 25000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) miraAmigos(); });
+
 // ---------- jugar ----------
 async function jugar() {
   const pre = decodeURIComponent(view.split('/').slice(1).join('/')), l = (await api('decks')), n = await api('net'); st = await api('status');
   const LAN = {vpn: 'Red privada (Tailscale, ZeroTier…)', lan: 'Misma casa o wifi'}, link = ip => `http://${ip}:${n.port}/?c=${st.codigo}`;
   vista.innerHTML = `<div class="page"><h1>Jugar</h1><div class="deckpick"><div><label for="pn">Tu nombre en la mesa</label><input id="pn" maxlength="24" value="${esc(st.player)}" placeholder="Alex"></div><div><label for="pd">Mazo</label><select id="pd">${l.length ? '' : '<option value="">No tienes mazos</option>'}${l.map(d => `<option value="${esc(d.file)}" ${d.file === (pre || elegido) ? 'selected' : ''}>${esc(d.name)}${d.legal ? '' : ' (por revisar)'}</option>`).join('')}</select></div></div>
+  <section id="amigos" class="zona"></section>
   <div class="table4"><section><h2>${st.practicaMovil ? 'Mesa de práctica para el móvil' : st.mesa ? 'Tu mesa está abierta' : 'Crear una mesa'}</h2>
-  ${st.mesa ? `${st.practicaMovil ? '<p>Abre este enlace en el móvil, o pégalo en la app. Al entrar con tu mazo, la partida empieza sola.</p>' : '<p>Si cerraste la pestaña a medias, pulsa «Entrar en mi mesa» y sigues donde estabas.</p><p class="soft">Pasa a tus amigos el enlace que os sirva. Entran con el navegador, sin instalar nada.</p>'}<ul class="addr">${n.addresses.map(a => `<li><div class="grow"><code>${esc(a.ip)}</code><div class="soft small">${LAN[a.kind]}</div></div><button data-ip="${esc(a.ip)}">Copiar enlace</button></li>`).join('')}<li><div class="grow"><code id="pub">${pubIp ? esc(pubIp) : 'Internet'}</code><div class="soft small">Tienes que abrir el puerto ${n.port} en el router</div></div><button id="bpub">${pubIp ? 'Copiar enlace' : 'Ver mi IP pública'}</button></li></ul>
+  ${st.mesa ? `${st.practicaMovil ? '<p>Abre este enlace en el móvil, o pégalo en la app. Al entrar con tu mazo, la partida empieza sola.</p>' : '<p>Si cerraste la pestaña a medias, pulsa «Entrar en mi mesa» y sigues donde estabas.</p><p class="soft">Quien ya te tenga guardado en Amigos la ve abierta y entra con un botón. A los demás pásales el enlace que os sirva: es siempre el mismo y también vale en el navegador.</p>'}<ul class="addr">${n.addresses.map(a => `<li><div class="grow"><code>${esc(a.ip)}</code><div class="soft small">${LAN[a.kind]}</div></div><button data-ip="${esc(a.ip)}">Copiar enlace</button></li>`).join('')}<li><div class="grow"><code id="pub">${pubIp ? esc(pubIp) : 'Internet'}</code><div class="soft small">Tienes que abrir el puerto ${n.port} en el router</div></div><button id="bpub">${pubIp ? 'Copiar enlace' : 'Ver mi IP pública'}</button></li></ul>
   ${n.addresses.some(a => a.kind === 'vpn') ? '' : '<p class="small">Para jugar desde casas distintas sin tocar el router, instalad todos <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a> y unid vuestros equipos a la misma red. Su dirección aparecerá aquí.</p>'}
   <div class="row">${st.practicaMovil ? '' : '<button class="main" id="host">Entrar en mi mesa</button>'}<button id="cerr">Cerrar la mesa</button></div>`
-  : `<p class="soft">La partida corre en tu ordenador y tus amigos entran con un enlace. De dos a seis jugadores, y puedes completar con rivales automáticos.</p><button class="main" id="host">Crear mesa</button><p class="soft small" style="margin-top:12px">Déjalo encendido y con el launcher abierto mientras jugáis. Necesita unos 3 GB de memoria.</p><h2 style="margin-top:26px">Practicar contra bots</h2><p class="soft">Empieza sola y no necesita conexión. Sin internet solo faltan las imágenes de cartas que no se hayan bajado antes.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><div class="row" style="margin-top:12px"><button id="pra">Jugar aquí</button><button id="pram">Jugar desde el móvil</button></div>`}</section>
-  <section><h2>Unirse a una mesa</h2><p class="soft">Pega el enlace que te han pasado. Te sientas con el mazo elegido arriba.</p><label for="ad">Enlace</label><input id="ad" value="${esc(st.lastHost)}" placeholder="http://100.80.12.3:36743/?c=AB12CD"><div class="row" style="margin-top:12px"><button class="${st.mesa ? '' : 'main'}" id="join">Unirme</button></div></section></div></div>`;
+  : `<p class="soft">La partida corre en tu ordenador y tus amigos la ven abierta en su lista. De dos a seis jugadores, y puedes completar con rivales automáticos.</p><button class="main" id="host">Crear mesa</button><p class="soft small" style="margin-top:12px">Déjalo encendido y con el launcher abierto mientras jugáis. Necesita unos 3 GB de memoria.</p><h2 style="margin-top:26px">Practicar contra bots</h2><p class="soft">Empieza sola y no necesita conexión. Sin internet solo faltan las imágenes de cartas que no se hayan bajado antes.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><div class="row" style="margin-top:12px"><button id="pra">Jugar aquí</button><button id="pram">Jugar desde el móvil</button></div>`}</section>
+  <section><h2>Unirse a una mesa</h2><p class="soft">Pega el enlace que te han pasado y te sientas con el mazo elegido arriba. Su mesa queda guardada en Amigos.</p><label for="ad">Enlace</label><input id="ad" value="${esc(st.lastHost)}" placeholder="http://100.80.12.3:36743/?c=AB12CD"><div class="row" style="margin-top:12px"><button class="${st.mesa ? '' : 'main'}" id="join">Unirme</button></div></section></div></div>`;
   vista.querySelectorAll('[data-ip]').forEach(b => b.onclick = () => copiar(link(b.dataset.ip), 'Enlace copiado.'));
   if ($('#bpub')) $('#bpub').onclick = run(async () => { if (pubIp) return copiar(link(pubIp), 'Enlace copiado.'); pubIp = (await api('publicip')).ip; $('#pub').textContent = pubIp; $('#bpub').textContent = 'Copiar enlace'; });
   $('#pd').onchange = e => { elegido = e.target.value; }; $('#pn').onchange = run(async e => { await api('settings', {player: e.target.value}); });
@@ -249,6 +286,7 @@ async function jugar() {
   });
   if ($('#pra')) { $('#pra').onclick = entra('practica', () => ({rivales: +$('#riv').value})); const m = forzar => run(async () => { const b = $('#pram'); b.disabled = true; try { await api('practica', {movil: true, rivales: +$('#riv').value, forzar}); await jugar(); } catch (e) { b.disabled = false; if (!e.ocupada) throw e; hayOtra(() => m(true)()); } }); $('#pram').onclick = m(false); }
   if ($('#host')) $('#host').onclick = entra('mesa', () => ({})); $('#join').onclick = entra('unirse', () => ({enlace: $('#ad').value}));
+  sentar = (c, b) => entra('unirse', () => ({amigo: c}))({target: b}); pintaAmigos(); miraAmigos();
   if ($('#cerr')) $('#cerr').onclick = () => dialogo('<h2>¿Cerrar la mesa?</h2><p>Si hay una partida en marcha, se termina para todos.</p><div class="row end"><button data-d="cerrar">Cancelar</button><button class="main" data-d="ok">Cerrar la mesa</button></div>', {ok: async d => { await api('cerrarmesa', {}); d.close(); await jugar(); }});
 }
 let elegido = '';
@@ -259,14 +297,16 @@ function ajustes() {
   <section class="set"><h2>Actualizaciones</h2><div>${bloqueVersion()}</div></section>
   <section class="set"><h2>Forge</h2><div><p>${st.installed ? `Versión ${esc(st.forgeVersion)}, con ${Number(st.cards).toLocaleString('es')} cartas.<br><span class="soft small">${esc(st.forgeDir)}</span>` : 'No está instalado.'}</p>${st.error ? `<p class="err">${esc(st.error)}</p>` : ''}${st.installed && st.forgeVersion !== st.probada ? `<p class="err">Las mesas necesitan la versión ${esc(st.probada)}.</p>` : ''}<div class="row">${st.forgeVersion === st.probada ? '' : `<button id="upd">Instalar Forge ${esc(st.probada)}</button>`}<button id="dir">Cambiar carpeta</button></div></div></section>
   <section class="set"><h2>Baneadas y Game Changers</h2><div><p>Listas del ${esc(st.rulesDate ? new Date(st.rulesDate + 'T12:00').toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'}) : '—')}.<br><span class="soft small">${esc(st.rulesOrigin || '')}</span></p><p>En la partida cuenta la lista de quien crea la mesa.</p><button id="reg" ${st.cards ? '' : 'disabled'}>Actualizar desde Scryfall</button></div></section>
+  <section class="set"><h2>Tu enlace</h2><div><p>Es el que abre tus mesas y no cambia nunca. Si lo cambias, quien lo tenga guardado dejará de verlas hasta que le pases el nuevo.</p><button id="ncod">Cambiar mi enlace</button></div></section>
   <section class="set"><h2>Cerrar</h2><div><p>El launcher sigue funcionando aunque cierres esta pestaña.</p><button id="fin">Cerrar Cuarta Silla</button></div></section>
   <p class="soft small" style="margin-top:20px">Cuarta Silla ${esc(st.version)}. Proyecto personal sin relación con Wizards of the Coast. Imágenes de cartas: Scryfall. Motor de reglas: Forge (GPL-3.0).</p></div>`;
   $('#dir').onclick = carpeta;
+  $('#ncod').onclick = () => dialogo('<h2>¿Cambiar tu enlace?</h2><p>Tus amigos tendrán que guardar el nuevo.</p><div class="row end"><button data-d="cerrar">Cancelar</button><button class="main" data-d="ok">Cambiarlo</button></div>', {ok: async d => { d.close(); st = await api('nuevocodigo', {}); aviso('Enlace cambiado. Cópialo en Jugar y pásalo de nuevo.'); }});
   if ($('#upd')) $('#upd').onclick = instalar;
   $('#reg').onclick = run(async e => { e.target.disabled = true; try { st = await api('rules', {}); ajustes(); aviso('Listas actualizadas.'); } finally { e.target.disabled = false; } });
   $('#fin').onclick = run(async () => { await api('quit', {}); clearTimeout(timer); document.body.innerHTML = '<p style="padding:40px;font-size:20px">Cuarta Silla se ha cerrado. Ya puedes cerrar esta pestaña.</p>'; });
 }
-estado().then(() => { if (!view) ruta(true); });
+estado().then(() => { if (!view) ruta(true); setTimeout(miraAmigos, 2500); });
 
 /** Botón Atrás de Android: true si había algo que cerrar o a dónde volver. */
 function atras() { const d = $('#dialogo'); if (d.open) { d.close(); return true; } if (view && view !== 'mazos') { location.hash = 'mazos'; return true; } return false; }

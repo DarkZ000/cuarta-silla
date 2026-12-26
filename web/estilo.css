@@ -16,6 +16,7 @@ header{display:flex;align-items:center;gap:28px;padding:0 24px;height:58px;backg
 .brand{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none;font:700 21px Alegreya,serif}
 nav{display:flex;gap:4px;height:100%}
 nav a{display:grid;place-items:center;padding:0 16px;color:var(--soft);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;border-top:3px solid transparent}
+nav a[data-hay]::after{content:'';position:absolute;width:9px;height:9px;border-radius:50%;background:var(--brass);top:8px;right:4px}nav a{position:relative}
 nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-bottom-color:var(--brass)}
 #estado{margin:0 0 0 auto;color:var(--soft);font-size:15px;text-align:right}
 main{overflow:auto;min-height:0}
@@ -80,6 +81,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
 .face img{width:100%;height:100%;display:block;position:absolute;inset:0}
 .face .tx{padding:14px;font-size:14px;line-height:1.3;white-space:pre-wrap;height:100%;overflow:hidden}.face .tx b{font:700 18px/1.1 Alegreya,serif;display:block}.face .tx em{font-style:normal;display:block;border-bottom:1px solid #b9a988;padding-bottom:6px;margin:4px 0 8px;color:#5c4e38}
 /* jugar */
+.zona{margin-top:26px;max-width:760px}.amigos{list-style:none;margin:8px 0 14px;padding:0}.amigos li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.amigos li:last-child{border-bottom:1px solid var(--line)}.amigos li>div{min-width:0}.amigos .abierta .small{color:var(--brass)}
 .table4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;margin-top:26px}
 .table4>section+section{border-left:1px solid var(--line);padding-left:56px}
 .table4 h2{margin-bottom:6px}

@@ -62,21 +62,46 @@ window.Movil = (() => {
       case 'card': { const c = N.find(p.name || ''); if (!c) throw new Error('No conozco esa carta.'); return {...N.json(c, true), gc: N.esGc(c), banned: N.reglas.banned.has(c.k)}; }
       case 'import': return importa(b.text);
       case 'settings': Object.assign(cfg, b); pon('ajustes', cfg); if (b.auto) alArrancar(); return estadoDe();
+      case 'amigos': return p.mira ? miraTodos() : listaAmigos();
+      case 'amigo': ponAmigo(b.enlace, b.nombre, b.codigo); await miraTodos(); return listaAmigos();
+      case 'quitaamigo': ams = ams.filter(a => a.codigo !== b.codigo); pon('amigos', ams.map(sinEstado)); return listaAmigos();
       case 'actualiza': await busca(); return estadoDe();
       default: throw new Error('Eso solo se puede hacer desde el ordenador.');
     }
   }
 
+  // ---- Amigos: se pregunta directamente al ordenador de cada uno si tiene la mesa abierta ----
+  const ENLACE = /^(?:https?:\/\/)?([A-Za-z0-9.-]+)(?::(\d{1,5}))?\/?(?:\?c=([A-Za-z0-9]+))?.*$/, corto = n => String(n ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 24).trim();
+  const privada = ip => { const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip); if (!m || m.slice(1).some(x => x > 255)) return false; const a = +m[1], b = +m[2]; return a === 10 || a === 172 && b >= 16 && b < 32 || a === 192 && b === 168 || a === 100 && b >= 64 && b < 128 || a === 25 || a === 26; };
+  let ams = lee('amigos', []); const sinEstado = a => ({codigo: a.codigo, nombre: a.nombre, sitios: a.sitios});
+  const listaAmigos = () => ams.map(a => ({codigo: a.codigo, nombre: a.nombre || 'Amigo', estado: a.estado || '', sillas: a.sillas || [], plazas: a.plazas || 6, enlace: `http://${a.sitios[0]}/?c=${a.codigo}`}));
+  function junta(a, buena, ips = []) { const p = buena.slice(buena.lastIndexOf(':')), n = [...new Set([buena, ...ips.filter(privada).map(i => i + p), ...a.sitios])].slice(0, 5), x = [...n].sort().join() !== [...a.sitios].sort().join(); a.sitios = n; return x; }
+  function ponAmigo(enlace, nombre, antes = '') {
+    const m = enlace.trim().match(ENLACE); if (!m || !m[3]) throw new Error('Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD'); const c = m[3].toUpperCase(), sitio = `${m[1]}:${m[2] || 36743}`; nombre = corto(nombre);
+    let a = ams.find(x => x.codigo === c); const v = antes && ams.find(x => x.codigo === antes); if (v && v !== a) { if (a) ams = ams.filter(x => x !== v); else { a = v; Object.assign(a, {codigo: c, sitios: [], estado: '', sitio: ''}); } }
+    if (!a) { if (ams.length >= 40) throw new Error('Ya tienes 40 amigos guardados. Quita alguno antes.'); a = {codigo: c, nombre: '', sitios: []}; ams.push(a); } junta(a, sitio); if (nombre) a.nombre = nombre; pon('amigos', ams.map(sinEstado));
+  }
+  async function hola(sitio, codigo) { const r = await pide(`http://${sitio}/api/hola`, '', JSON.stringify({codigo})); let j; try { j = JSON.parse(r.t); } catch { return {}; } return r.c === 403 && j?.cambio === true ? {cambio: true} : r.c === 200 && j?.mesa === true ? j : {}; }
+  const primera = l => new Promise((ok, no) => { let n = l.length; l.forEach(p => p.then(ok, () => { if (!--n) no(); })); });
+  async function miraUno(a) {
+    let cambio = false; const l = a.sitios.map(async s => { const m = await hola(s, a.codigo); if (m.cambio) cambio = true; if (!m.mesa) throw 0; return [s, m]; });
+    try { const [s, m] = await primera(l), t = x => Array.isArray(x) ? x.map(String) : []; a.sitio = s; a.estado = m.jugando ? 'jugando' : 'abierta'; a.sillas = t(m.sillas).map(corto).slice(0, 10); a.plazas = m.plazas | 0 || 6; let x = junta(a, s, t(m.ips)); if (!a.nombre && (a.nombre = corto(m.anfitrion))) x = true; return x; }
+    catch { a.sitio = ''; a.sillas = []; a.estado = cambio ? 'cambio' : 'nada'; return false; }
+  }
+  let mirando = null; const miraTodos = () => mirando || (mirando = (async () => { try { if ((await Promise.all(ams.map(miraUno))).some(Boolean)) pon('amigos', ams.map(sinEstado)); return listaAmigos(); } finally { mirando = null; } })());
+  async function entraEn(codigo, nombre, f) { const a = ams.find(x => x.codigo === codigo); if (!a) throw new Error('Ese amigo ya no está en tu lista.'); if (!a.sitio) await miraUno(a); if (!a.sitio) throw new Error(`La mesa de ${a.nombre || 'tu amigo'} no está abierta ahora.`); await une(`http://${a.sitio}/?c=${a.codigo}`, nombre, f, true); }
+
   // ---- Jugar ----
-  async function une(enlace, nombre, f) {
-    const m = enlace.trim().match(/^(?:https?:\/\/)?([A-Za-z0-9.-]+)(?::(\d{1,5}))?\/?(?:\?c=([A-Za-z0-9]+))?.*$/); if (!m) throw new Error('Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD'); if (!m[3]) throw new Error('Al enlace le falta el código de la mesa. Pide que te lo pasen entero.');
+  async function une(enlace, nombre, f, amigo) {
+    const m = enlace.trim().match(ENLACE); if (!m) throw new Error('Ese enlace no parece de una mesa. Debe ser como http://100.80.12.3:36743/?c=AB12CD'); if (!m[3]) throw new Error('Al enlace le falta el código de la mesa. Pide que te lo pasen entero.');
     const d = mazo(f); if (!legal(d)) throw new Error(`El mazo «${d.name}» todavía no es legal. Ábrelo en Mazos para ver qué falta.`);
     const base = `http://${m[1]}:${m[2] || 36743}`, sitio = `${base}|${m[3]}|${nombre}`;
     const sienta = async ficha => { for (let i = 0; ; i++) try { await mesa(base, 'accion', ficha, {tipo: 'mazo', mazo: d}); return; } catch (e) { if (e.message.includes('ya ha empezado')) return; if (!e.message.includes('leyendo') || i > 120) throw e; await new Promise(r => setTimeout(r, 500)); } };
     // Si Android cerró la app a media partida, la ficha guardada devuelve el sitio al momento
     let ficha = cfg.sitio === sitio ? cfg.ficha : ''; if (ficha) try { await sienta(ficha); } catch (e) { if (e.c !== 401) throw e; ficha = ''; }
     if (!ficha) { ficha = (await mesa(base, 'entrar', '', {codigo: m[3], nombre})).ficha; if (!ficha) throw new Error('En esa dirección no hay una mesa de Cuarta Silla.'); await sienta(ficha); await api('settings', {sitio, ficha}); }
-    await api('settings', {lastHost: enlace.trim()}); Nativo.abreMesa(`${base}/?t=${Date.now()}#f=${ficha}`);
+    if (!amigo) { await api('settings', {lastHost: enlace.trim()}); try { const s = `${m[1]}:${m[2] || 36743}`, h = await hola(s, m[3]); if (h.mesa) ponAmigo(enlace, ams.some(a => a.codigo === m[3].toUpperCase()) ? '' : h.anfitrion); } catch { /* si no se puede guardar, se juega igual */ } }
+    Nativo.abreMesa(`${base}/?t=${Date.now()}#f=${ficha}`);
   }
   // ---- Partida contra bots con el motor dentro del móvil ----
   const conMotor = () => { try { return Nativo.llevaMotor(); } catch { return false; } }, espera = ms => new Promise(r => setTimeout(r, ms)), LOCAL = 'http://127.0.0.1:36743'; let enMotor = false;
@@ -99,18 +124,21 @@ window.Movil = (() => {
     vista.innerHTML = `<div class="page"><h1>Jugar</h1>${hay ? `<section class="hay"><p>Tienes una partida abierta. La mesa te guarda el sitio.</p><div class="row"><button class="main" id="vol">Volver a la mesa</button><button id="dej">Quitarla</button></div></section>` : ''}
     <div class="deckpick"><div><label for="pn">Tu nombre en la mesa</label><input id="pn" maxlength="24" autocomplete="nickname" value="${esc(cfg.player || '')}" placeholder="Alex"></div>
     <div><label for="pd">Mazo</label><select id="pd">${l.length ? '' : '<option value="">No tienes mazos</option>'}${l.map(d => `<option value="${esc(d.file)}" ${d.file === elegido ? 'selected' : ''}>${esc(d.name)}${d.legal ? '' : ' (por revisar)'}</option>`).join('')}</select></div></div>
-    ${conMotor() ? `<h2 style="margin-top:24px">Contra bots, en este móvil</h2><p class="soft">No necesita ordenador ni conexión. La primera vez tarda más en prepararse.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><button class="${hay ? '' : 'main'} ancho" id="solo">Jugar contra bots</button><h2 style="margin-top:28px">En una mesa</h2>` : ''}
+    ${conMotor() ? `<h2 style="margin-top:24px">Contra bots, en este móvil</h2><p class="soft">No necesita ordenador ni conexión. La primera vez tarda más en prepararse.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><button class="${hay ? '' : 'main'} ancho" id="solo">Jugar contra bots</button>` : ''}
+    <section id="amigos" class="zona"></section><h2 style="margin-top:28px">Unirse con un enlace</h2>
     <div style="margin-top:14px"><label for="ad">Enlace de la mesa</label><input id="ad" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(cfg.lastHost || '')}" placeholder="http://100.80.12.3:36743/?c=AB12CD"></div>
     <button class="${hay || conMotor() ? '' : 'main'} ancho" id="join">Unirme a la mesa</button>
-    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador y te pasa el enlace. Si no estáis en la misma wifi, activa Tailscale en el móvil antes de unirte. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
+    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador y te pasa el enlace; después queda guardada en Amigos. Si no estáis en la misma wifi, activa Tailscale en el móvil antes de unirte. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
     $('#pd').onchange = e => { elegido = e.target.value; api('settings', {mazo: elegido}); }; $('#pn').onchange = e => api('settings', {player: e.target.value.trim()});
     if (hay) { $('#vol').onclick = () => Nativo.vuelveMesa(); $('#dej').onclick = () => { if (enMotor) { enMotor = false; Nativo.paraMotor(); } Nativo.dejaMesa(); setTimeout(() => jugar(), 150); }; }
     if ($('#solo')) $('#solo').onclick = run(async e => {
       const n = $('#pn').value.trim() || 'Yo'; if (!elegido) throw new Error('Elige un mazo. Puedes importarlo desde Mazos.'); const b = e.target; b.disabled = true;
       try { await api('settings', {player: n, mazo: elegido}); await solo(n, elegido, +$('#riv').value, t => { b.textContent = t + '…'; }); } catch (x) { enMotor = false; Nativo.paraMotor(); throw x; } finally { b.disabled = false; b.textContent = 'Jugar contra bots'; }
     });
+    const quien = () => { const n = $('#pn').value.trim(); if (!n) { $('#pn').focus(); throw new Error('Escribe tu nombre: sirve para recuperar tu sitio si te desconectas.'); } if (!elegido) throw new Error('Elige un mazo. Puedes importarlo desde Mazos.'); return n; };
+    sentar = async (c, b) => { const n = quien(), t = b.textContent; b.disabled = true; b.textContent = 'Entrando…'; try { await api('settings', {player: n, mazo: elegido}); await entraEn(c, n, elegido); } finally { b.disabled = false; b.textContent = t; } }; pintaAmigos(); miraAmigos();
     $('#join').onclick = run(async e => {
-      const n = $('#pn').value.trim(); if (!n) { $('#pn').focus(); throw new Error('Escribe tu nombre: sirve para recuperar tu sitio si te desconectas.'); } if (!elegido) throw new Error('Elige un mazo. Puedes importarlo desde Mazos.'); if (!$('#ad').value.trim()) { $('#ad').focus(); throw new Error('Pega el enlace de la mesa.'); }
+      const n = quien(); if (!$('#ad').value.trim()) { $('#ad').focus(); throw new Error('Pega el enlace de la mesa.'); }
       const b = e.target; b.disabled = true; b.textContent = 'Entrando en la mesa…'; try { await api('settings', {player: n, mazo: elegido}); await une($('#ad').value, n, elegido); } finally { b.disabled = false; b.textContent = 'Unirme a la mesa'; }
     });
   }
@@ -135,5 +163,5 @@ window.Movil = (() => {
     catch (e) { console.error(e); cargando = ''; fallo = 'No he podido leer las cartas. Vuelve a instalar la app.'; }
     await estado(); setTimeout(mira, 100); setTimeout(alArrancar, 3000); setInterval(alArrancar, 6 * 3600e3);
   })();
-  return {api, vuelta, instala, motorCaido, jugar, ajustes, mira, copia: t => Nativo.copia(t), comparte: (t, n) => Nativo.comparte(t, n), vuelve: () => { if (location.hash.startsWith('#jugar') && cuantas) jugar(); }, sinMesa: () => aviso('No puedo abrir la mesa. Comprueba que siga abierta y tu conexión.'), listo};
+  return {api, vuelta, instala, ocupado: () => Nativo.enMesa(), motorCaido, jugar, ajustes, mira, copia: t => Nativo.copia(t), comparte: (t, n) => Nativo.comparte(t, n), vuelve: () => { if (location.hash.startsWith('#jugar') && cuantas) jugar(); }, sinMesa: () => aviso('No puedo abrir la mesa. Comprueba que siga abierta y tu conexión.'), listo};
 })();

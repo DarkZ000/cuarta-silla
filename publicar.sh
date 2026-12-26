@@ -16,4 +16,4 @@ K=$(mktemp); trap 'rm -f "$K"' EXIT; openssl pkcs12 -in movil/firma.p12 -passin 
 openssl dgst -sha256 -sign "$K" "$P/version.json" | base64 > "$P/version.json.sig"
 base64 -d < web/firma.pub > "$K.pub"; base64 -d "$P/version.json.sig" > "$K.sig"; openssl dgst -sha256 -verify "$K.pub" -keyform DER -signature "$K.sig" "$P/version.json"; rm -f "$K.pub" "$K.sig"
 echo "Versión $V preparada en $P/"
-[ "$2" = "--subir" ] && gh release create "v$V" "$P"/* --title "Cuarta Silla $V" --notes "$1" || true
+if [ "$2" = "--subir" ]; then gh release create "v$V" "$P"/* --title "Cuarta Silla $V" --notes "$1"; fi

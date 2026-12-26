@@ -19,5 +19,6 @@ find "$T/c" -name '*.class' -exec perl -pi -e 's/MethodParameters/XethodParamete
 java -cp "$SDK/r8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$SDK/android.jar" --output "$T/d" $(find "$T/c" -name '*.class')
 (cd "$T/d" && jar uf "$T/base.apk" classes.dex)
 javac -nowarn -d "$T/f" -cp "$SDK/apksig.jar" Firmar.java
+[ -f firma.p12 ] || [ -z "$CI" ] || { echo "Falta firma.p12"; exit 1; }
 [ -f firma.p12 ] || keytool -genkeypair -keystore firma.p12 -storetype PKCS12 -storepass cuartasilla -alias cuartasilla -keyalg RSA -keysize 3072 -validity 12000 -dname "CN=Cuarta Silla" 2>/dev/null
 java -cp "$SDK/apksig.jar:$T/f" Firmar "$T/base.apk" firma.p12 "$RAIZ/CuartaSilla.apk"

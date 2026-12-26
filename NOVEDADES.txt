@@ -1,0 +1,1 @@
+Primera versión compilada y publicada desde GitHub. El juego no cambia: sirve para estrenar la actualización automática.

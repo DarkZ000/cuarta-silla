@@ -19,7 +19,7 @@ Las instrucciones completas están en [LEEME.md](LEEME.md).
 
 ## Compilar
 
-`construir.sh` compila el launcher y `movil/construir-apk.sh`, la app. `publicar.sh` firma y prepara una versión.
+`construir.sh` compila el launcher y `movil/construir-apk.sh`, la app. `publicar.sh` firma y prepara una versión. En GitHub lo hace todo el botón **Actions → Publicar versión → Run workflow**, con las notas de `NOVEDADES.txt`.
 
 Las versiones van firmadas con una clave que no está en el repositorio. Si haces tu propia versión, crea la tuya, cambia `web/firma.pub` y la dirección del repositorio en los dos ficheros `Actualiza.java`.
 

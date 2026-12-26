@@ -2,7 +2,8 @@
 """Saca del jar de Forge lo que hace falta en Android y sustituye Predicate.not, que no existe antes de Android 13.
 Uso: filtrar.py <jar de Forge> <salida.jar>"""
 import struct, sys, zipfile
-FUERA = ('META-INF/', 'module-info', 'com/miglayout', 'net/miginfocom', 'javazoom', 'org/lwjgl', 'com/formdev', 'io/netty', 'org/eclipse', 'jakarta/', 'org/osgi', 'net/jpountz', 'org/hamcrest', 'org/junit', 'com/sun/', 'forge/view/', 'forge/screens/', 'forge/toolbox/', 'forge/menus/')
+FUERA = ('META-INF/', 'module-info', 'com/miglayout', 'net/miginfocom', 'javazoom', 'org/lwjgl', 'com/formdev', 'io/netty', 'org/eclipse', 'jakarta/', 'org/osgi', 'net/jpountz', 'org/hamcrest', 'org/junit', 'com/sun/', 'forge/view/', 'forge/screens/', 'forge/toolbox/', 'forge/menus/',
+        'junit/', 'com/jhlabs', 'com/twelvemonkeys', 'freemarker', 'org/tritonus', 'com/sipgate', 'org/xmlpull', 'com/jogamp', 'jogamp', 'org/oxbow', 'org/jdesktop', 'org/mozilla', 'net/java', 'com/esotericsoftware', 'org/testng', 'org/mockito')
 
 def cambia(b):
     if b'java/util/function/Predicate' not in b: return b

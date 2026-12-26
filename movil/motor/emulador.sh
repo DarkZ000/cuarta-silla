@@ -1,13 +1,14 @@
 #!/bin/bash
 # Prueba la app en un Android simulado y deja el resultado en una carpeta. Uso: emulador.sh <apk> <mazo.dck> <carpeta del informe>
-APK=$1 MAZO=$2 I=$3 P=es.cuartasilla.pruebas D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$I"; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"; FALLOS=0
+APK=$1 MAZO=$2 I=$3 P=es.cuartasilla.pruebas D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$I"; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"; FALLOS=0; export ANDROID_AVD_HOME=/tmp/avd; mkdir -p /tmp/avd
 foto() { adb exec-out screencap -p > "$I/$1.png"; }
 memoria() { adb shell dumpsys meminfo "$P:motor" | grep -E "Dalvik Heap|Native Heap|TOTAL PSS|TOTAL:" ; }
 echo "== Preparando Android simulado"
-(yes || true) | sdkmanager "system-images;android-34;default;x86_64" "platform-tools" "emulator" >/dev/null 2>&1; echo no | avdmanager create avd -n movil -k "system-images;android-34;default;x86_64" -d pixel_5 --force >/dev/null 2>&1
-printf 'hw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> ~/.android/avd/movil.avd/config.ini
+(yes 2>/dev/null || true) | sdkmanager "system-images;android-34;default;x86_64" "platform-tools" "emulator" >/dev/null 2>&1; sdkmanager --list_installed 2>/dev/null | grep -i "system-images\|emulator"
+echo no | avdmanager create avd -n movil -k "system-images;android-34;default;x86_64" -d pixel_5 --force 2>&1 | tail -3
+printf 'hw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> /tmp/avd/movil.avd/config.ini || { echo "No se ha podido crear el móvil"; ls -R /tmp/avd ~/.android 2>/dev/null | head -20; exit 1; }
 emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$I/emulador.txt" 2>&1 &
-timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "El Android simulado no arranca"; tail -20 "$I/emulador.txt"; exit 1; }
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "El Android simulado no arranca"; tail -20 "$I/emulador.txt"; ls -l /dev/kvm; exit 1; }
 adb shell getprop ro.build.version.release; adb shell getprop dalvik.vm.heapsize; adb logcat -G 8M; adb logcat -c
 echo "== Instalando"; adb install -r "$APK" || exit 1
 echo "== Abriendo la app"; adb shell am start -W -n "$P/cuartasilla.movil.Principal"; sleep 15; foto 1-inicio

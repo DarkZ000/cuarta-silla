@@ -26,7 +26,7 @@ javac -nowarn -source 8 -target 8 -encoding UTF-8 -bootclasspath "$SDK/android.j
 # Java 21 añade un atributo opcional que los D8 antiguos no entienden: se le cambia el nombre y se ignora
 find "$T/c" -name '*.class' -exec perl -pi -e 's/MethodParameters/XethodParameters/g' {} +
 if [ -n "$MOTOR" ]; then (cd "$T/m" && jar cf "$T/mesa.jar" -C mesa . -C http .); (cd "$T/c" && jar cf "$T/app.jar" .); set -- "$T/app.jar" "$T/mesa.jar" "$MOTOR"; else set -- $(find "$T/c" -name '*.class'); fi
-java -Xmx3g -cp "$SDK/r8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$SDK/android.jar" --output "$T/d" "$@" 2> "$T/d8.txt" || { grep -v "^Warning\|was not found\|Missing class" "$T/d8.txt" | tail -40; exit 1; }
+java -Xmx3g -cp "$SDK/r8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$SDK/android.jar" --output "$T/d" "$@" > "$T/d8.txt" 2>&1 || { grep -v "^Warning\|was not found\|Missing class" "$T/d8.txt" | tail -40; exit 1; }
 (cd "$T/d" && ls && jar uf "$T/base.apk" classes*.dex); [ -z "$MOTOR" ] || (cd "$T/raiz" && jar uf "$T/base.apk" web)
 javac -nowarn -d "$T/f" -cp "$SDK/apksig.jar" Firmar.java
 [ -f firma.p12 ] || [ -z "$CI" ] || { echo "Falta firma.p12"; exit 1; }

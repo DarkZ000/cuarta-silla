@@ -97,7 +97,7 @@ public class Reglas {
     static int primero() { return prim; }
     static void refresca(int i) { if (prio(i) && J(juego().getPhaseHandler().getPlayerTurn()) != i) pulsa(i); }
     static void inicio() { // sorteo y manos
-        prim = -1; hasta("empezar", () -> { for (int i = 0; i < S.size(); i++) if (!S.get(i).gui.preguntas.isEmpty()) resp(i, List.of(0L)); else if (toca(i)) { if (msg(i).contains("retrato")) { clicJ(i, 0); } else if (msg(i).contains("jugar primero o ceder")) { if (i == 0) pulsa(i); else cancela(i); } else if (msg(i).contains("mulligan") && !MULL) { pulsa(i); } } return juego().getPhaseHandler().getPhase() != null && !juego().getView().isMulligan() && (prim = J(juego().getPhaseHandler().getPlayerTurn())) >= 0 && prio(prim) || MULL && S.stream().allMatch(a -> true) && IntStream.range(0, S.size()).anyMatch(i -> msg(i).contains("mulligan")); }, 30000);
+        prim = -1; hasta("empezar", () -> { for (int i = 0; i < S.size(); i++) if (!S.get(i).gui.preguntas.isEmpty()) resp(i, List.of(0L)); else if (toca(i)) { if (msg(i).contains("Toca su nombre")) { clicJ(i, 0); } else if (msg(i).contains("jugar primero o ceder")) { if (i == 0) pulsa(i); else cancela(i); } else if (msg(i).contains("mulligan") && !MULL) { pulsa(i); } } return juego().getPhaseHandler().getPhase() != null && !juego().getView().isMulligan() && (prim = J(juego().getPhaseHandler().getPlayerTurn())) >= 0 && prio(prim) || MULL && S.stream().allMatch(a -> true) && IntStream.range(0, S.size()).anyMatch(i -> msg(i).contains("mulligan")); }, 30000);
     }
     static boolean MULL = false;
 

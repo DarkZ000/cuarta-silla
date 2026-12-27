@@ -18,7 +18,7 @@ const azar = n => { let r = ''; while (r.length < n) for (const x of crypto.getR
 const clave = n => n.normalize('NFC').toLowerCase();
 
 // ---------- versión web: los mismos ficheros de la última versión publicada en GitHub ----------
-const PROPIOS = new Set(['nucleo.js', 'movil.js', 'web.js']), COMUNES = /^(app\.js|cuenta\.js|estilo\.css|icono\.svg|reglas\.json|alegreya-[a-z0-9-]+\.woff2)$/;
+const PROPIOS = new Set(['nucleo.js', 'movil.js', 'web.js']), COMUNES = /^(app\.js|cuenta\.js|estilo\.css|icono\.svg|reglas\.json|cambios\.json|alegreya-[a-z0-9-]+\.woff2)$/;
 const TIPO = {js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', json: 'application/json; charset=utf-8', woff2: 'font/woff2'};
 let ult = {v: '', t: 0};
 const trae = (u, ttl) => fetch(u, {cf: {cacheTtl: ttl, cacheEverything: true}, headers: {'User-Agent': 'CuartaSilla'}});
@@ -38,7 +38,7 @@ async function web(u, env) {
     const s = u.searchParams.get('set') || '', n = u.searchParams.get('num') || ''; if (!/^[a-z0-9_]{2,8}$/.test(s) || !/^[A-Za-z0-9★†-]{1,12}$/.test(n)) return new Response(null, {status: 404});
     return new Response(null, {status: 302, headers: {Location: `https://api.scryfall.com/cards/${s}/${encodeURIComponent(n.toLowerCase())}?format=image&version=normal${u.searchParams.get('back') ? '&face=back' : ''}`, 'Cache-Control': 'public, max-age=604800'}});
   }
-  if (/^\/(cartas|reglas)\.json$/.test(u.pathname)) return new Response(null, {status: 302, headers: {Location: `/v${v}${u.pathname}`, 'Cache-Control': 'max-age=300'}});
+  if (/^\/(cartas|reglas|cambios)\.json$/.test(u.pathname)) return new Response(null, {status: 302, headers: {Location: `/v${v}${u.pathname}`, 'Cache-Control': 'max-age=300'}});
   if (!(m = /^\/v(\d+\.\d+\.\d+)\/([\w.-]+)$/.exec(u.pathname))) return new Response('No existe', {status: 404, headers: BASE});
   const f = m[2], fijo = {...BASE, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': TIPO[f.split('.').pop()] || 'text/plain'};
   if (f === 'cartas.json') { const r = await trae(origen(env, m[1], 'cartas.json.gz'), 31536000); return r.ok ? new Response(r.body, {headers: {...fijo, 'Content-Encoding': 'gzip'}, encodeBody: 'manual'}) : new Response(null, {status: 503}); }

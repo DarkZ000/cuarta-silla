@@ -115,36 +115,63 @@ window.Movil = (() => {
     let ficha = cfg.sitio === sitio ? cfg.ficha : ''; if (ficha) try { await sienta(ficha); } catch (e) { if (e.c !== 401) throw e; ficha = ''; }
     if (!ficha) { ficha = (await mesa(base_, 'entrar', '', {codigo: m.c, nombre})).ficha; if (!ficha) throw new Error('En esa dirección no hay una mesa de Cuarta Silla.'); await sienta(ficha); await api('settings', {sitio, ficha}); }
     if (!amigo) { await api('settings', {lastHost: enlace.trim()}); try { const h = await hola(m.s, m.c); if (h.mesa) ponAmigo(enlace, ams.some(a => a.codigo === m.c) ? '' : h.anfitrion); } catch { /* si no se puede guardar, se juega igual */ } }
-    Nativo.abreMesa(`${base_}/?t=${Date.now()}#f=${ficha}`);
+    enMia = false; Nativo.abreMesa(`${base_}/?t=${Date.now()}#f=${ficha}`);
   }
   // ---- Partida contra bots con el motor dentro del móvil ----
-  const conMotor = () => { try { return Nativo.llevaMotor(); } catch { return false; } }, espera = ms => new Promise(r => setTimeout(r, ms)), LOCAL = 'http://127.0.0.1:36743'; let enMotor = false;
+  const conMotor = () => { try { return Nativo.llevaMotor(); } catch { return false; } }, espera = ms => new Promise(r => setTimeout(r, ms)), LOCAL = 'http://127.0.0.1:36743'; let enMotor = false, mia = false, enMia = false; // mia: hay mesa mía abierta; enMia: la página de mesa abierta es esa
   const azar = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');
   async function solo(nombre, f, rivales, avisa) {
     const d = mazo(f); if (!legal(d)) throw new Error(`El mazo «${d.name}» todavía no es legal. Ábrelo en Mazos para ver qué falta.`); const codigo = azar(6);
-    Nativo.arrancaMotor(codigo, azar(24), rivales); enMotor = true; let ficha = ''; const t0 = Date.now();
-    while (!ficha) { const e = Nativo.estadoMotor(); if (e.startsWith('ERROR')) throw new Error('El motor no ha arrancado: ' + e.slice(6)); if (Date.now() - t0 > 240000) throw new Error('El motor tarda demasiado en este móvil.'); avisa(e || 'Preparando el motor'); try { ficha = (await mesa(LOCAL, 'entrar', '', {codigo, nombre})).ficha; } catch { await espera(500); } }
-    for (let i = 0; ; i++) try { await mesa(LOCAL, 'accion', ficha, {tipo: 'mazo', mazo: d}); break; } catch (e) { if (e.message.includes('ya ha empezado')) break; if (!e.message.includes('leyendo') || i > 480) throw e; avisa('Leyendo las cartas'); await espera(500); }
-    await api('settings', {sitio: '', ficha: ''}); Nativo.abreMesa(`${LOCAL}/?t=${Date.now()}#f=${ficha}`);
+    Nativo.arrancaMotor(codigo, azar(24), rivales); enMotor = true; await sentada({codigo, nombre}, d, avisa);
   }
-  const motorCaido = () => { if (!enMotor) return; enMotor = false; Nativo.dejaMesa(); aviso('El motor se ha cerrado. Seguramente al móvil le ha faltado memoria.'); };
+  /** Espera a que el motor conteste, se sienta con el mazo y abre la mesa. */
+  async function sentada(cuerpo, d, avisa, amigos) {
+    let ficha = ''; const t0 = Date.now();
+    while (!ficha) { const e = Nativo.estadoMotor(); if (e.startsWith('ERROR')) throw new Error('El motor no ha arrancado: ' + e.slice(6)); if (Date.now() - t0 > 240000) throw new Error('El motor tarda demasiado en este móvil.'); avisa(e || 'Preparando el motor'); try { ficha = (await mesa(LOCAL, 'entrar', '', cuerpo)).ficha; } catch { await espera(500); } }
+    for (let i = 0; ; i++) try { await mesa(LOCAL, 'accion', ficha, {tipo: 'mazo', mazo: d}); break; } catch (e) { if (e.message.includes('ya ha empezado')) break; if (!e.message.includes('leyendo') || i > 480) throw e; avisa('Leyendo las cartas'); await espera(500); }
+    if (amigos) await mesa(LOCAL, 'accion', ficha, {tipo: 'mazos', l: Object.values(todos()).filter(legal).slice(0, 60)}).catch(() => {});
+    enMia = !!amigos; await api('settings', {sitio: '', ficha: ''}); Nativo.abreMesa(`${LOCAL}/?t=${Date.now()}#f=${ficha}`);
+  }
+  const motorCaido = () => { if (!enMotor && !mia) return; enMotor = mia = false; Nativo.dejaMesa(); aviso(Nativo.estadoMotor() === 'CERRADA' ? 'Mesa cerrada.' : 'El motor se ha cerrado. Seguramente al móvil le ha faltado memoria.'); setTimeout(() => { if (location.hash.startsWith('#jugar')) jugar(); }, 300); };
   async function prueba(q) {
-    if (q === 'motor') return Nativo.arrancaMotor('abcd', 'jefe', 3); const d = N.parse('Commander\n1 Goreclaw, Terror of Qal Sisma\n\nDeck\n1 Sol Ring\n1 Llanowar Elves\n1 Elvish Mystic\n1 Grizzly Bears\n1 Cultivate\n1 Beast Within\n93 Forest'); d.name = 'Prueba'; delete todos()['Prueba.dck'];
+    if (q === 'mesa') return Nativo.abreMotor('ABCDEFGH', 'jefe', azar(32), 'x'); if (q === 'cierra') return Nativo.cierraMotor(); if (q === 'motor') return Nativo.arrancaMotor('abcd', 'jefe', 3); const d = N.parse('Commander\n1 Goreclaw, Terror of Qal Sisma\n\nDeck\n1 Sol Ring\n1 Llanowar Elves\n1 Elvish Mystic\n1 Grizzly Bears\n1 Cultivate\n1 Beast Within\n93 Forest'); d.name = 'Prueba'; delete todos()['Prueba.dck'];
     const m = todos(); m['Prueba.dck'] = limpia(d); pon('mazos', m); location.hash = 'jugar/Prueba.dck'; await espera(1500); await solo('Prueba', 'Prueba.dck', 3, t => console.log(t));
   }
+  // ---- Mi mesa: la partida corre en este móvil y los demás entran por el puente ----
+  const cuerpoMio = () => ({codigo: cfg.codigo, clave: cfg.claveMesa}), miEnlace = () => `${NUBE.replace('//jugar.', '//mesa.')}/${cfg.codigo}/`;
+  async function hospeda(nombre, f, avisa) {
+    const d = mazo(f); if (!legal(d)) throw new Error(`El mazo «${d.name}» todavía no es legal. Ábrelo en Mazos para ver qué falta.`);
+    if (!mia) {
+      const s = lee('sesion', null); if (!s?.token) throw new Error('Para crear una mesa, entra antes con tu cuenta en Ajustes.'); if (enMotor) { enMotor = false; Nativo.dejaMesa(); Nativo.paraMotor(); await espera(900); }
+      if (!cfg.codigo) { cfg.codigo = azar(8); cfg.llaveMesa = azar(32); } cfg.claveMesa = azar(24); pon('ajustes', cfg); Nativo.abreMotor(cfg.codigo, cfg.claveMesa, cfg.llaveMesa, s.token); mia = true; await espera(300);
+    }
+    await sentada({...cuerpoMio(), nombre}, d, avisa, true);
+  }
+  /** ¿Quedó mi mesa abierta de antes? El motor sigue vivo aunque se cierre la app. */
+  async function sigueMia() { if (!conMotor() || !cfg.claveMesa) return; const h = await hola('127.0.0.1:36743', cfg.codigo); if (!h.mesa) return; mia = true; Nativo.sigueMotor(); if (location.hash.startsWith('#jugar')) jugar(); }
+  const estadoMia = () => { const e = Nativo.estadoPuente(); return e === 'ok' ? 'Tu grupo la ve en Amigos y puede entrar desde cualquier sitio.' : e || 'Conectando con el puente…'; };
   let elegido = '';
   async function jugar(pre) {
     const l = lista(), hay = Nativo.hayMesa(); if (pre) elegido = pre; if (!l.some(d => d.file === elegido)) elegido = cfg.mazo && l.some(d => d.file === cfg.mazo) ? cfg.mazo : (l.find(d => d.legal) || l[0])?.file || '';
-    vista.innerHTML = `<div class="page"><h1>Jugar</h1>${hay ? `<section class="hay"><p>Tienes una partida abierta. La mesa te guarda el sitio.</p><div class="row"><button class="main" id="vol">Volver a la mesa</button><button id="dej">Quitarla</button></div></section>` : ''}
+    vista.innerHTML = `<div class="page"><h1>Jugar</h1>${mia ? `<section class="hay"><h2>Tu mesa está abierta</h2><p id="mip">${esc(estadoMia())}</p><div class="row"><button class="main" id="mient">Entrar en mi mesa</button><button id="mienl">Compartir enlace</button><button id="micie">Cerrar la mesa</button></div><p class="soft small">La partida corre en este móvil: tenlo con batería y conexión hasta que acabéis.</p></section>` : ''}${hay && !(mia && enMia) ? `<section class="hay"><p>Tienes una partida abierta. La mesa te guarda el sitio.</p><div class="row"><button class="main" id="vol">Volver a la mesa</button><button id="dej">Quitarla</button></div></section>` : ''}
     <div class="deckpick"><div><label for="pn">Tu nombre en la mesa</label><input id="pn" maxlength="24" autocomplete="nickname" value="${esc(cfg.player || '')}" placeholder="Alex"></div>
     <div><label for="pd">Mazo</label><select id="pd">${l.length ? '' : '<option value="">No tienes mazos</option>'}${l.map(d => `<option value="${esc(d.file)}" ${d.file === elegido ? 'selected' : ''}>${esc(d.name)}${d.legal ? '' : ' (por revisar)'}</option>`).join('')}</select></div></div>
-    ${conMotor() ? `<h2 style="margin-top:24px">Contra bots, en este móvil</h2><p class="soft">No necesita ordenador ni conexión. La primera vez tarda más en prepararse.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><button class="${hay ? '' : 'main'} ancho" id="solo">Jugar contra bots</button>` : ''}
-    ${Cuenta.invita()}<section id="amigos" class="zona"></section><h2 style="margin-top:28px">Unirse con un enlace</h2>
+    ${conMotor() && !mia ? `<h2 style="margin-top:24px">Jugar con amigos</h2><p class="soft">Crea la mesa en este móvil y tu grupo la verá abierta en su lista. Puedes completar con rivales automáticos.</p><button class="${hay ? '' : 'main'} ancho" id="host">Crear mesa</button><p class="soft small" style="margin-top:8px">La partida corre aquí: gasta batería y, si el móvil se apaga, se corta para todos.</p>` : ''}
+    ${Cuenta.invita()}<section id="amigos" class="zona"></section>
+    ${conMotor() && !mia ? `<h2 style="margin-top:24px">Contra bots, en este móvil</h2><p class="soft">No necesita ordenador ni conexión. La primera vez tarda más en prepararse.</p><label for="riv">Rivales automáticos</label><select id="riv"><option>1</option><option>2</option><option selected>3</option></select><button class="ancho" id="solo">Jugar contra bots</button>` : ''}
+    <h2 style="margin-top:28px">Unirse con un enlace</h2>
     <div style="margin-top:14px"><label for="ad">Enlace de la mesa</label><input id="ad" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(cfg.lastHost || '')}" placeholder="https://mesa.cuartasilla.workers.dev/AB12CD34/"></div>
     <button class="${hay || conMotor() ? '' : 'main'} ancho" id="join">Unirme a la mesa</button>
-    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador y te pasa el enlace; después queda guardada en Amigos. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
+    <p class="soft" style="margin-top:18px">La mesa la crea alguien desde el ordenador o la app de Android y te pasa el enlace; después queda guardada en Amigos. Si se corta, vuelve a unirte con el mismo nombre y recuperas tu sitio.</p></div>`;
     $('#pd').onchange = e => { elegido = e.target.value; api('settings', {mazo: elegido}); }; $('#pn').onchange = e => api('settings', {player: e.target.value.trim()});
-    if (hay) { $('#vol').onclick = () => Nativo.vuelveMesa(); $('#dej').onclick = () => { if (enMotor) { enMotor = false; Nativo.paraMotor(); } Nativo.dejaMesa(); setTimeout(() => jugar(), 150); }; }
+    if (mia) {
+      $('#mient').onclick = run(async e => { if (Nativo.hayMesa() && enMia) return Nativo.vuelveMesa(); await conHost(e.target); }); $('#mienl').onclick = () => Nativo.comparte(miEnlace(), 'Mi mesa de Cuarta Silla');
+      $('#micie').onclick = () => dialogo('<h2>¿Cerrar la mesa?</h2><p>Si hay una partida en marcha, se termina para todos.</p><div class="row end"><button data-d="cerrar">Cancelar</button><button class="main" data-d="ok">Cerrar la mesa</button></div>', {ok: d => { d.close(); Nativo.cierraMotor(); }});
+      const p = $('#mip'), t = setInterval(() => { if (!p.isConnected) return clearInterval(t); p.textContent = estadoMia(); }, 1500);
+    }
+    if ($('#vol')) { $('#vol').onclick = () => Nativo.vuelveMesa(); $('#dej').onclick = () => { if (enMotor) { enMotor = false; Nativo.paraMotor(); } Nativo.dejaMesa(); setTimeout(() => jugar(), 150); }; }
+    const conHost = async b => { const n = quien(), t = b.textContent; b.disabled = true; try { await api('settings', {player: n, mazo: elegido}); await hospeda(n, elegido, t => { b.textContent = t + '…'; }); } catch (x) { if (mia && Nativo.estadoMotor().startsWith('ERROR')) Nativo.cierraMotor(); if (mia) setTimeout(() => jugar(), 100); throw x; } finally { b.disabled = false; b.textContent = t; } };
+    if ($('#host')) $('#host').onclick = run(async e => { if (!Cuenta.dentro) return dialogo('<h2>Falta tu cuenta</h2><p>Para que tus amigos puedan entrar en tu mesa desde fuera, entra antes con tu cuenta.</p><div class="row end"><button data-d="cerrar">Cancelar</button><button class="main" data-d="ok">Ir a mi cuenta</button></div>', {ok: d => { d.close(); location.hash = 'ajustes'; }}); await conHost(e.target); });
     if ($('#solo')) $('#solo').onclick = run(async e => {
       const n = $('#pn').value.trim() || 'Yo'; if (!elegido) throw new Error('Elige un mazo. Puedes importarlo desde Mazos.'); const b = e.target; b.disabled = true;
       try { await api('settings', {player: n, mazo: elegido}); await solo(n, elegido, +$('#riv').value, t => { b.textContent = t + '…'; }); } catch (x) { enMotor = false; Nativo.paraMotor(); throw x; } finally { b.disabled = false; b.textContent = 'Jugar contra bots'; }
@@ -158,7 +185,7 @@ window.Movil = (() => {
   }
   function ajustes() {
     const f = N.reglas?.date; vista.innerHTML = `<div class="page">${novedad()}<h1>Ajustes</h1>${Cuenta.bloque()}
-    ${WEB ? '' : `<section class="set"><h2>Actualizaciones</h2><div>${bloqueVersion()}</div></section>`}
+    ${WEB ? '' : `<section class="set"><h2>Actualizaciones</h2><div>${bloqueVersion()}</div></section>`}${WEB ? `<section class="set"><h2>Versión</h2><div><p>Estás usando la ${VERSION}. La web se actualiza sola.</p><button data-act="cambios">Historial de cambios</button></div></section>` : ''}
     <section class="set"><h2>Baneadas y Game Changers</h2><div><p>Listas del ${esc(f ? new Date(f + 'T12:00').toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'}) : '—')}.<br><span class="soft small">${esc(N.reglas?.origin || '')}</span></p><p>En la partida cuenta la lista de quien crea la mesa.</p><button id="reg" ${cuantas ? '' : 'disabled'}>Actualizar desde Scryfall</button></div></section>
     <section class="set"><h2>Copia de tus mazos</h2><div><p>${Cuenta.dentro ? 'Tus mazos están en este aparato y en tu cuenta.' : WEB ? 'Los mazos se guardan en este navegador. Si borras sus datos, se pierden.' : 'Los mazos se guardan en este móvil. Si desinstalas la app, se pierden.'}</p><button id="cop" ${cuantas ? '' : 'disabled'}>Compartir todos los mazos</button></div></section>
     <p class="soft small" style="margin-top:20px">Cuarta Silla ${VERSION} ${WEB ? 'en la web' : 'para móvil'}, con ${cuantas.toLocaleString('es')} cartas. Proyecto personal sin relación con Wizards of the Coast. Imágenes: Scryfall. Cartas y motor de reglas: Forge (GPL-3.0).</p></div>`;
@@ -175,7 +202,8 @@ window.Movil = (() => {
   const listo = (async () => {
     try { const [c, r] = await Promise.all(['cartas.json', 'reglas.json'].map(f => fetch(f).then(x => x.json()))); propias = r; const g = lee('reglas', null); N.carga(c, g && g.fecha >= r.fecha ? g : r); cuantas = N.db.cartas.filter(x => x.b & 1).length; cargando = ''; setTimeout(N.calienta, 1500); }
     catch (e) { console.error(e); cargando = ''; fallo = WEB ? 'No he podido bajar las cartas. Recarga la página.' : 'No he podido leer las cartas. Vuelve a instalar la app.'; }
-    await estado(); setTimeout(mira, 100); setTimeout(alArrancar, 3000); setInterval(alArrancar, 6 * 3600e3);
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once: true})); // el resto de la página puede no haberse leído aún
+    await estado(); setTimeout(mira, 100); sigueMia().catch(() => {}); setTimeout(alArrancar, 3000); setInterval(alArrancar, 6 * 3600e3);
   })();
   return {api, vuelta, instala, nube: pide, ocupado: () => Nativo.enMesa(), motorCaido, jugar, ajustes, mira, copia: t => Nativo.copia(t), comparte: (t, n) => Nativo.comparte(t, n), vuelve: () => { if (location.hash.startsWith('#jugar') && cuantas) jugar(); }, sinMesa: () => aviso('No puedo abrir la mesa. Comprueba que siga abierta y tu conexión.'), listo};
 })();

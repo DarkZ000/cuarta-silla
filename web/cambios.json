@@ -1,0 +1,32 @@
+[
+  {"v": "0.10.0", "fecha": "2026-12-27", "resumen": "Ya puedes crear la mesa desde un móvil Android, sin encender el ordenador: tus amigos la ven en Amigos y entran desde cualquier sitio. Y en Ajustes tienes el historial de cambios.", "cambios": [
+    "Nuevo: crear una mesa desde la app de Android. La partida corre en el móvil y los demás entran desde el ordenador, la web, otro Android o un iPhone.",
+    "Nuevo: la mesa del móvil sigue abierta aunque cambies de app o apagues la pantalla. Un aviso fijo permite volver a ella o cerrarla.",
+    "Nuevo: historial de cambios en Ajustes, y un aviso con las novedades después de cada actualización.",
+    "Quien crea la mesa puede copiar el enlace desde la propia sala de espera."]},
+  {"v": "0.9.0", "fecha": "2026-12-27", "cambios": [
+    "Nuevo: cuentas por invitación. Tus mazos son los mismos en el ordenador, el móvil y la web.",
+    "Nuevo: las mesas abiertas de tu grupo salen solas en Amigos, sin pasar enlaces.",
+    "Nuevo: versión web completa, también para iPhone.",
+    "El puente viene ya puesto: basta con tu cuenta para que entren en tus mesas desde cualquier sitio."]},
+  {"v": "0.8.0", "fecha": "2026-12-26", "cambios": [
+    "Nuevo: jugar sin Tailscale, a través de un puente en internet y con un enlace fijo."]},
+  {"v": "0.7.1", "fecha": "2026-12-26", "cambios": [
+    "Arreglado: las cartas se vuelven a ampliar después de mirar el cementerio o el exilio.",
+    "Arreglado: los mazos se conservan en la sala de espera. Puedes elegir entre los guardados y no hace falta volver a pegarlos."]},
+  {"v": "0.7.0", "fecha": "2026-12-26", "cambios": [
+    "Nuevo: sonido y vibración cuando llega tu turno.",
+    "Nuevo: «Pasar hasta mi turno», con parada si te atacan o te apuntan.",
+    "Nuevo: flechas de ataques, bloqueos y objetivos.",
+    "Nuevo: resumen de lo que ha pasado desde tu último turno.",
+    "Los botones dicen lo que van a hacer y la mesa responde más rápido."]},
+  {"v": "0.6.0", "fecha": "2026-12-26", "cambios": [
+    "Nuevo: lista de amigos. Ves quién tiene la mesa abierta y entras con un botón.",
+    "El enlace de tus mesas es siempre el mismo."]},
+  {"v": "0.5.0", "fecha": "2026-12-26", "cambios": [
+    "Nuevo: partidas contra bots en la propia app de Android, sin ordenador ni conexión."]},
+  {"v": "0.4.1", "fecha": "2026-12-26", "cambios": [
+    "Las versiones se compilan, se prueban y se publican desde GitHub."]},
+  {"v": "0.4.0", "fecha": "2026-12-26", "cambios": [
+    "Primera versión en GitHub: launcher con editor de mazos, mesa con reglas automáticas, app de Android y actualización automática."]}
+]

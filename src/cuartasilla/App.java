@@ -14,7 +14,7 @@ import java.util.stream.*;
 
 /** Servidor local (solo accesible desde este ordenador) que sirve la interfaz y conecta con Forge. */
 public final class App {
-    static final String VERSION = "0.9.0"; static final int FORGE_PORT = 36743;
+    static final String VERSION = "0.10.0"; static final int FORGE_PORT = 36743;
     final Path home; final Forge forge; final String token; int port;
     volatile CardDb db; volatile Rules rules; volatile String loading = "", loadError = "";
     Map<String, Object> cfg = new LinkedHashMap<>();
@@ -106,8 +106,8 @@ public final class App {
     }
     Reply file(String path) throws IOException {
         if (path.equals("/")) return new Reply(200, "text/html; charset=utf-8", new String(res("index.html"), StandardCharsets.UTF_8).replace("%TOKEN%", token).getBytes(StandardCharsets.UTF_8));
-        String n = path.substring(1); if (!n.matches("[A-Za-z0-9-]+\\.(css|js|woff2|svg)")) return new Reply(404, "text/plain", new byte[0]);
-        String t = n.endsWith("css") ? "text/css; charset=utf-8" : n.endsWith("js") ? "text/javascript; charset=utf-8" : n.endsWith("svg") ? "image/svg+xml" : "font/woff2";
+        String n = path.substring(1); if (!n.matches("[A-Za-z0-9-]+\\.(css|js|woff2|svg)|cambios\\.json")) return new Reply(404, "text/plain", new byte[0]);
+        String t = n.endsWith("css") ? "text/css; charset=utf-8" : n.endsWith("js") ? "text/javascript; charset=utf-8" : n.endsWith("svg") ? "image/svg+xml" : n.endsWith("json") ? "application/json; charset=utf-8" : "font/woff2";
         try { return new Reply(200, t, res(n)); } catch (FileNotFoundException e) { return new Reply(404, "text/plain", new byte[0]); }
     }
 

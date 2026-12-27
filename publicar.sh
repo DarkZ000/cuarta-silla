@@ -7,7 +7,7 @@ set -e
 [ -n "$1" ] || { echo 'Uso: ./publicar.sh "notas" [--subir]'; exit 1; }
 cd "$(dirname "$0")"; V=$(sed -n 's/.*VERSION = "\([0-9.]*\)".*/\1/p' src/cuartasilla/App.java); P=publicacion
 for f in cuarta-silla.jar CuartaSilla.apk cartas.json.gz movil/firma.p12; do [ -f "$f" ] || { echo "Falta $f"; exit 1; }; done
-rm -rf "$P"; mkdir -p "$P/cuarta-silla"; cp cuarta-silla.jar CuartaSilla.apk cartas.json.gz "$P/"
+python3 cambios.py --comprueba; rm -rf "$P"; mkdir -p "$P/cuarta-silla"; cp cuarta-silla.jar CuartaSilla.apk cartas.json.gz "$P/"
 cp cuarta-silla.jar cuarta-silla.sh cuarta-silla.bat LEEME.md LICENSE "$P/cuarta-silla/"; (cd "$P" && zip -qr cuarta-silla.zip cuarta-silla && rm -r cuarta-silla)
 suma() { sha256sum "$1" | cut -d' ' -f1; }
 NOTAS=$(printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')

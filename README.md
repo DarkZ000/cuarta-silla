@@ -1,6 +1,6 @@
 # Cuarta Silla
 
-Commander con tu grupo y con las reglas automáticas. Una persona crea la mesa en su ordenador y el resto entra desde el navegador, el launcher o la app de Android.
+Commander con tu grupo y con las reglas automáticas. Una persona crea la mesa en su ordenador o en su Android y el resto entra desde el navegador, el launcher o la app de Android.
 
 - Editor de mazos con todas las cartas de Forge, en español e inglés. Importa de Archidekt, Moxfield, MTGO y Arena.
 - Partidas de 2 a 6 jugadores, con rivales automáticos si faltan personas.
@@ -18,11 +18,11 @@ En [Releases](../../releases/latest):
 - **Android 8 o posterior:** `CuartaSilla.apk`. Hay que permitir la instalación de apps de origen desconocido.
 - **iPhone y cualquier navegador:** [jugar.cuartasilla.workers.dev](https://jugar.cuartasilla.workers.dev), sin instalar nada.
 
-Las instrucciones completas están en [LEEME.md](LEEME.md).
+Las instrucciones completas están en [LEEME.md](LEEME.md) y lo que cambia en cada versión, en [CHANGELOG.md](CHANGELOG.md).
 
 ## Compilar
 
-`construir.sh` compila el launcher y `movil/construir-apk.sh`, la app. `publicar.sh` firma y prepara una versión. En GitHub lo hace todo el botón **Actions → Publicar versión → Run workflow**, con las notas de `NOVEDADES.txt`.
+`construir.sh` compila el launcher y `movil/construir-apk.sh`, la app. `publicar.sh` firma y prepara una versión. En GitHub lo hace todo el botón **Actions → Publicar versión → Run workflow**, con las notas de `NOVEDADES.txt`. El historial se edita solo en `web/cambios.json`; `cambios.py` escribe a partir de él `CHANGELOG.md` y `NOVEDADES.txt`.
 
 Las versiones van firmadas con una clave que no está en el repositorio. Si haces tu propia versión, crea la tuya, cambia `web/firma.pub` y la dirección del repositorio en los dos ficheros `Actualiza.java`.
 

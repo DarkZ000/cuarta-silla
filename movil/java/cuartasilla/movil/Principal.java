@@ -7,7 +7,9 @@ import android.content.Context;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.View;
@@ -64,6 +66,10 @@ public final class Principal extends Activity {
     private Intent motor() { return new Intent().setClassName(this, "cuartasilla.movil.Motor"); }
     private boolean llevaMotor() { return getPackageManager().resolveService(motor(), 0) != null; }
     private void paraMotor() { if (motor != null) { unbindService(motor); motor = null; } }
+    private void sigue(Intent i, int modo) {
+        motor = new ServiceConnection() { @Override public void onServiceConnected(ComponentName n, IBinder b) { } @Override public void onServiceDisconnected(ComponentName n) { /* sin esto, Android lo volvería a arrancar solo */ if (motor == this) paraMotor(); js("Movil.motorCaido()"); } };
+        bindService(i, motor, modo | Context.BIND_IMPORTANT);
+    }
     private WebView pagina() {
         WebView w = new WebView(this); w.setBackgroundColor(0xff12352c); WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100);
         marco.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); return w;
@@ -148,13 +154,24 @@ public final class Principal extends Activity {
         @JavascriptInterface public boolean llevaMotor() { return Principal.this.llevaMotor(); }
         @JavascriptInterface public void arrancaMotor(final String codigo, final String clave, final int rivales) {
             runOnUiThread(new Runnable() { @Override public void run() {
-                paraMotor(); new File(getFilesDir(), "motor.txt").delete(); motor = new ServiceConnection() { @Override public void onServiceConnected(ComponentName n, IBinder b) { } @Override public void onServiceDisconnected(ComponentName n) { js("Movil.motorCaido()"); } };
-                bindService(motor().putExtra("codigo", codigo).putExtra("clave", clave).putExtra("rivales", rivales), motor, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
+                paraMotor(); new File(getFilesDir(), "motor.txt").delete(); sigue(motor().putExtra("codigo", codigo).putExtra("clave", clave).putExtra("rivales", rivales), Context.BIND_AUTO_CREATE);
             } });
         }
+        /** Mi mesa para jugar con amigos: sigue viva aunque se cambie de app o se apague la pantalla. */
+        @JavascriptInterface public void abreMotor(final String codigo, final String clave, final String llave, final String ficha) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                paraMotor(); new File(getFilesDir(), "motor.txt").delete(); new File(getFilesDir(), "puente.txt").delete(); if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
+                try { startForegroundService(motor().putExtra("codigo", codigo).putExtra("clave", clave).putExtra("llave", llave).putExtra("ficha", ficha)); sigue(motor(), 0); } catch (RuntimeException e) { js("aviso('Android no deja abrir la mesa ahora. Vuelve a probar.')"); }
+            } });
+        }
+        /** Al volver a abrir la app con la mesa ya en marcha. */
+        @JavascriptInterface public void sigueMotor() { runOnUiThread(new Runnable() { @Override public void run() { if (motor == null) sigue(motor(), 0); } }); }
+        @JavascriptInterface public void cierraMotor() { runOnUiThread(new Runnable() { @Override public void run() { try { startService(motor().setAction("cierra")); } catch (RuntimeException ignored) { } } }); }
+        @JavascriptInterface public String estadoPuente() { return texto("puente.txt"); }
         @JavascriptInterface public void paraMotor() { runOnUiThread(new Runnable() { @Override public void run() { Principal.this.paraMotor(); } }); }
-        @JavascriptInterface public String estadoMotor() {
-            try { FileInputStream in = new FileInputStream(new File(getFilesDir(), "motor.txt")); try { byte[] b = new byte[2000]; int n = in.read(b); return n <= 0 ? "" : new String(b, 0, n, "UTF-8"); } finally { in.close(); } } catch (IOException e) { return ""; }
+        @JavascriptInterface public String estadoMotor() { return texto("motor.txt"); }
+        private String texto(String f) {
+            try { FileInputStream in = new FileInputStream(new File(getFilesDir(), f)); try { byte[] b = new byte[2000]; int n = in.read(b); return n <= 0 ? "" : new String(b, 0, n, "UTF-8"); } finally { in.close(); } } catch (IOException e) { return ""; }
         }
         @JavascriptInterface public void vuelveMesa() { runOnUiThread(new Runnable() { @Override public void run() { if (mesa != null) verMesa(); } }); }
         @JavascriptInterface public void dejaMesa() { runOnUiThread(new Runnable() { @Override public void run() { quitaMesa(); } }); }

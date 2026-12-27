@@ -107,3 +107,4 @@ dialog h2{margin-bottom:12px}.fichag{display:grid;grid-template-columns:minmax(0
 .movil .hay{background:var(--panel);border-radius:8px;padding:14px;margin-top:16px}.ancho{width:100%;min-height:50px;font-size:18px;margin-top:18px}.movil .deckpick{gap:14px}.movil button,.movil .ln{-webkit-tap-highlight-color:transparent}
 .shelf .jg{display:inline-grid;place-items:center;margin-top:8px;padding:4px 18px;text-decoration:none;color:var(--ink)}.shelf .jg:hover{background:#205546}
 button.grande{min-height:48px;font-size:18px;padding:8px 26px}.unir{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}.unir summary{cursor:pointer;font:700 19px Alegreya,serif;min-height:32px}.nota{margin-top:20px}.table4 .zona{margin-top:24px}
+.cambios{max-height:min(60vh,520px);overflow:auto;padding-right:8px}.cambios h3{margin:18px 0 4px}.cambios h3:first-child{margin-top:4px}.cambios ul{margin:0;padding-left:20px}.cambios li{margin:4px 0}

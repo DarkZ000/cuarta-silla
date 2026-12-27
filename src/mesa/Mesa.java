@@ -112,7 +112,7 @@ public final class Mesa {
         if (practica > 0) return Map.of(); long[] f = fallos.computeIfAbsent("hola " + quien, k -> new long[2]); long t = System.currentTimeMillis();
         synchronized (f) { if (t - f[1] > 60_000) { f[0] = 0; f[1] = t; } if (f[0] >= 20) throw new No(429, "Demasiados intentos. Espera un minuto."); if (!codigo.equalsIgnoreCase(Json.str(b.get("codigo")).trim())) { f[0]++; throw new Cambio(); } }
         Map<String, Object> m = new LinkedHashMap<>(); m.put("mesa", true); m.put("jugando", partida != null); m.put("plazas", PLAZAS); String jefe = ""; List<Object> l = new ArrayList<>(), ips = new ArrayList<>(); for (Asiento a : sillas) { l.add(a.nombre); if (a.anfitrion) jefe = a.nombre; }
-        try { for (Map<String, Object> d : Comun.direcciones()) ips.add(d.get("ip")); } catch (SocketException ignored) { } m.put("anfitrion", jefe); m.put("sillas", l); m.put("ips", ips); String pu = System.getenv("MESA_PUENTE"); if (pu != null && !pu.isEmpty()) m.put("puente", pu); return m;
+        try { if (!LIGERA) for (Map<String, Object> d : Comun.direcciones()) ips.add(d.get("ip")); } catch (SocketException ignored) { } m.put("anfitrion", jefe); m.put("sillas", l); m.put("ips", ips); String pu = Comun.ajuste("MESA_PUENTE"); if (pu != null && !pu.isEmpty()) m.put("puente", pu); return m;
     }
     static synchronized Object entrar(Map<String, Object> b, String quien) {
         long[] f = fallos.computeIfAbsent(quien, k -> new long[2]); if (f[0] >= 12 && System.currentTimeMillis() - f[1] < 60_000) throw new No(429, "Demasiados intentos. Espera un minuto.");
@@ -138,7 +138,7 @@ public final class Mesa {
         }
     }
     static Map<String, Object> sala(Asiento yo) {
-        Map<String, Object> m = new LinkedHashMap<>(); m.put("motor", fase); m.put("averia", averia); m.put("enPartida", partida != null); m.put("terminada", terminada); m.put("yo", yo.id); m.put("anfitrion", yo.anfitrion); m.put("codigo", codigo);
+        Map<String, Object> m = new LinkedHashMap<>(); m.put("motor", fase); m.put("averia", averia); m.put("enPartida", partida != null); m.put("terminada", terminada); m.put("yo", yo.id); m.put("anfitrion", yo.anfitrion); m.put("codigo", codigo); if (yo.anfitrion && practica == 0 && Comun.ajuste("MESA_PUENTE") != null) m.put("enlace", Comun.ajuste("MESA_PUENTE"));
         List<Object> l = new ArrayList<>(); for (Asiento a : sillas) { Map<String, Object> s = new LinkedHashMap<>(); s.put("id", a.id); s.put("n", a.nombre); s.put("ia", a.ia); s.put("listo", a.listo); s.put("aqui", a.conectado()); s.put("anfitrion", a.anfitrion);
             if (a.mazo != null) { s.put("cmd", new ArrayList<>(a.mazo.commander.keySet())); s.put("ci", a.analisis.get("ci")); s.put("legal", a.analisis.get("legal")); s.put("bracket", a.analisis.get("bracket")); Card c = a.mazo.commander.isEmpty() ? null : db.find(a.mazo.commander.keySet().iterator().next()); if (c != null) { s.put("set", c.set); s.put("num", c.num); } if (a == yo) { s.put("mazo", a.mazo.name); s.put("pegas", a.analisis.get("issues")); s.put("sin", a.mazo.unknown); } }
             l.add(s); }

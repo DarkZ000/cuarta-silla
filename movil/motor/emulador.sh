@@ -15,6 +15,12 @@ echo "== Instalando"; adb install -r "$APK" || exit 1
 echo "== Abriendo la app"; adb shell am start -W -n "$P/cuartasilla.movil.Principal"; sleep 15; foto 1-inicio
 echo "== Partida jugada desde fuera"; adb forward tcp:36743 tcp:36743; adb shell am start -n "$P/cuartasilla.movil.Principal" --es prueba motor
 timeout 520 python3 "$D/jugar.py" 36743 480 "$MAZO" || FALLOS=1; memoria; foto 2-motor
+echo "== Mesa para amigos, con la app en segundo plano"; adb shell am force-stop "$P"; sleep 2; adb shell pm grant "$P" android.permission.POST_NOTIFICATIONS; adb shell am start -W -n "$P/cuartasilla.movil.Principal" --es prueba mesa; sleep 6; adb shell input keyevent 3
+timeout 300 python3 "$D/jugar.py" 36743 260 "$MAZO" mesa || FALLOS=1; memoria
+# Sin una cuenta de verdad, el puente tiene que contestar que no: así se sabe que la conexión segura llega hasta él
+adb logcat -d | grep "puente:" | tail -3; adb logcat -d | grep -q "puente: Entra otra vez" || { echo "El móvil no llega al puente"; FALLOS=1; }
+adb shell cmd statusbar expand-notifications; sleep 3; foto 2b-aviso; adb shell cmd statusbar collapse
+adb shell dumpsys activity services "$P" | grep -E "isForeground|foregroundServiceType" | head -3; adb shell am start -W -n "$P/cuartasilla.movil.Principal" --es prueba cierra; sleep 12; [ -z "$(adb shell pidof "$P:motor")" ] || { echo "La mesa no se cierra"; FALLOS=1; }
 echo "== Partida desde la propia app"; adb shell am force-stop "$P"; sleep 2; adb shell am start -W -n "$P/cuartasilla.movil.Principal" --es prueba ui; for n in 20 60 100; do sleep 30; foto "3-partida-$n"; done; memoria
 echo "== Botón Atrás"; adb shell input keyevent 4; sleep 4; foto 4-atras
 if [ -n "$NORMAL" ]; then

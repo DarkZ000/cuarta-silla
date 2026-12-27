@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Un jugador simulado contra bots en una mesa de práctica con código «abcd». Uso: jugar.py <puerto> <segundos> <mazo.dck>
+"""Un jugador simulado contra bots en una mesa de práctica con código «abcd». Uso: jugar.py <puerto> <segundos> <mazo.dck> [mesa]
+Con «mesa», entra como quien crea una mesa para amigos, añade un rival automático y empieza la partida.
 Termina con error si la partida no empieza, el motor falla o no se pasa del turno 3."""
 import json, random, sys, time, urllib.request, urllib.error
-B='http://127.0.0.1:'+sys.argv[1]; T=float(sys.argv[2]); random.seed(4)
+B='http://127.0.0.1:'+sys.argv[1]; T=float(sys.argv[2]); random.seed(4); MESA=sys.argv[4:]==['mesa']
 def call(p,b=None,f=''):
     r=urllib.request.Request(B+p,data=None if b is None else json.dumps(b).encode(),headers={'X-Ficha':f,'Content-Type':'application/json'})
     try: return json.load(urllib.request.urlopen(r,timeout=60))
@@ -11,11 +12,17 @@ def call(p,b=None,f=''):
 t0=time.time()
 while True:
     if time.time() - t0 > T: sys.exit('El motor no ha llegado a responder')
-    try: f=call('/api/entrar',{'nombre':'Yo','codigo':'abcd'})['ficha']; print('responde a los', round(time.time()-t0,1)); break
+    try: f=call('/api/entrar',{'nombre':'Yo','codigo':'abcd','clave':'jefe' if MESA else ''})['ficha']; print('responde a los', round(time.time()-t0,1)); break
     except KeyError: time.sleep(1)
 while 'error' in (r:=call('/api/accion',{'tipo':'mazo','lista':open(sys.argv[3], encoding='utf-8').read()},f)):
     if time.time() - t0 > T: sys.exit('No acepta el mazo: ' + str(r))
     time.sleep(.5)
+if MESA:
+    call('/api/accion',{'tipo':'listo','on':True},f)
+    for t in ('ia','empezar'):
+        while 'error' in (r:=call('/api/accion',{'tipo':t},f)):
+            if time.time() - t0 > T: sys.exit('No admite «' + t + '»: ' + str(r))
+            time.sleep(1)
 print('mazo a los',round(time.time()-t0,1)); v=0; ini=None; err=set(); p=None; ult=0; mudo=0; lento=0; vuelta=0
 while time.time()-t0<T:
     t1=time.time(); s=call('/api/estado?v=0',f=f); lento=max(lento,time.time()-t1); vuelta+=1; p=s.get('partida') or p

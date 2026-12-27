@@ -37,11 +37,11 @@ La contraseña nunca sale de tu aparato: lo que se envía es una llave calculada
 
 ## Jugar desde la web
 
-En [jugar.cuartasilla.workers.dev](https://jugar.cuartasilla.workers.dev) tienes tus mazos, el editor y las mesas de tus amigos sin instalar nada, también en iPhone. En Safari, **Compartir → Añadir a pantalla de inicio** la deja a mano. Las mesas se crean desde el ordenador, con el launcher; los bots sin ordenador solo están en la app de Android.
+En [jugar.cuartasilla.workers.dev](https://jugar.cuartasilla.workers.dev) tienes tus mazos, el editor y las mesas de tus amigos sin instalar nada, también en iPhone. En Safari, **Compartir → Añadir a pantalla de inicio** la deja a mano. Las mesas se crean desde el ordenador, con el launcher, o desde la app de Android; los bots sin ordenador solo están en la app de Android.
 
 ## Cómo llegan tus amigos a tu mesa
 
-La partida corre en el ordenador de quien la crea. Un pequeño servicio en Cloudflare, el puente, solo pasa los mensajes; la dirección ya viene puesta. El plan gratuito tiene un cupo diario: si se agotase, dejaría de funcionar hasta el día siguiente, sin coste.
+La partida corre en el ordenador, o en el Android, de quien la crea. Un pequeño servicio en Cloudflare, el puente, solo pasa los mensajes; la dirección ya viene puesta. El plan gratuito tiene un cupo diario: si se agotase, dejaría de funcionar hasta el día siguiente, sin coste.
 
 Siguen sirviendo la misma wifi, [Tailscale](https://tailscale.com/download) y abrir el puerto TCP 36743 en el router; en este último caso la conexión no va cifrada. Para que tus mesas no salgan a internet, **Ajustes → Tus mesas en internet → Dejar de usarlo**.
 
@@ -73,13 +73,21 @@ Con «Jugar desde el móvil» se abre una mesa para que entres tú solo desde la
 
 ## Desde el móvil
 
-**Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar con amigos, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla. La mesa la sigue creando alguien desde el ordenador, con el launcher 0.3.0 o posterior.
+**Android:** instala `CuartaSilla.apk`. Lleva dentro las cartas, el buscador, el importador y tus mazos, sin depender de ningún ordenador. Para jugar con amigos, pega el enlace de la mesa en «Jugar». Desde Moxfield o WhatsApp también puedes usar Compartir y elegir Cuarta Silla.
+
+**Crear la mesa desde Android:** en **Jugar → Crear mesa**, con tu cuenta. La partida corre en ese móvil y los demás entran como siempre, desde el ordenador, la web, otro Android o un iPhone.
+
+- Sigue abierta aunque cambies de app o apagues la pantalla. Un aviso fijo permite volver a ella o cerrarla.
+- Si el móvil se apaga, se queda sin conexión un buen rato o Android cierra la app, la partida se corta para todos. Para partidas largas, mejor enchufado; si se cierra sola, quita a Cuarta Silla del ahorro de batería en los ajustes de Android.
+- Necesita un móvil con memoria suficiente. Si va fluido contra tres bots, sirve.
 
 **iPhone:** usa la [versión web](https://jugar.cuartasilla.workers.dev).
 
 Mantén pulsada una carta para verla en grande. El botón Atrás vuelve a tus mazos sin abandonar la partida.
 
 ## Actualizaciones
+
+Lo que ha cambiado en cada versión está en [CHANGELOG.md](CHANGELOG.md) y, dentro del programa, en **Ajustes → Historial de cambios**.
 
 El launcher y la app buscan versiones nuevas al abrirse y las descargan solas. Cuando hay una lista, aparece un aviso en **Mazos** y en **Ajustes**. En el ordenador también se pone sola la próxima vez que lo abras; en Android pulsa **Instalar**. Puedes desactivarlo en **Ajustes → Actualizaciones**. Solo se aceptan versiones firmadas con la clave del proyecto.
 

@@ -60,9 +60,17 @@ addEventListener('beforeunload', e => { if (dirty) { guardar(true); e.preventDef
 
 // ---------- versión nueva ----------
 const novedad = () => { const u = st.actualiza; return u?.lista ? `<section class="nueva"><div><b>Versión ${esc(u.lista)} lista</b>${u.notas ? `<p>${esc(u.notas)}</p>` : ''}</div><button class="main" data-act="pon">${M ? 'Instalar' : 'Reiniciar y actualizar'}</button></section>` : ''; };
-const bloqueVersion = () => { const u = st.actualiza || {}; return `${u.lista ? '' : `<p>${u.estado ? esc(u.estado) + '…' : u.error ? `<span class="err">${esc(u.error)}</span>` : u.mirado ? `Tienes la última versión, la ${esc(st.version)}.` : `Versión ${esc(st.version)}.`}</p>`}<label class="chk"><input type="checkbox" data-act="auto" ${u.auto ? 'checked' : ''}><span>Buscar y descargar las versiones nuevas automáticamente</span></label><div class="row" style="margin-top:12px"><button data-act="busca" ${u.estado ? 'disabled' : ''}>Buscar ahora</button></div>`; };
+/* Historial de cambios, y un aviso con lo nuevo la primera vez que se abre cada versión */
+const visto = {lee: () => { try { return localStorage.getItem('visto') || ''; } catch { return st.version; } }, pon: () => { try { localStorage.setItem('visto', st.version); } catch { } }};
+const estrena = () => visto.lee() === st.version ? '' : `<section class="nueva"><div><b>Has actualizado a la ${esc(st.version)}</b></div><button data-act="cambios">Ver novedades</button><button class="plain" data-act="visto">Cerrar</button></section>`;
+async function cambios() {
+  const l = await (await fetch('cambios.json')).json(); visto.pon(); vista.querySelector('[data-act=visto]')?.closest('section').remove();
+  dialogo(`<h2>Historial de cambios</h2><div class="cambios" tabindex="0" autofocus>${l.map(x => `<h3>${esc(x.v)} <span class="soft small">${new Date(x.fecha + 'T12:00').toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'})}</span></h3><ul>${x.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div><div class="row end"><button class="main" data-d="cerrar">Cerrar</button></div>`, {});
+}
+const bloqueVersion = () => { const u = st.actualiza || {}; return `${u.lista ? '' : `<p>${u.estado ? esc(u.estado) + '…' : u.error ? `<span class="err">${esc(u.error)}</span>` : u.mirado ? `Tienes la última versión, la ${esc(st.version)}.` : `Versión ${esc(st.version)}.`}</p>`}<label class="chk"><input type="checkbox" data-act="auto" ${u.auto ? 'checked' : ''}><span>Buscar y descargar las versiones nuevas automáticamente</span></label><div class="row" style="margin-top:12px"><button data-act="busca" ${u.estado ? 'disabled' : ''}>Buscar ahora</button><button data-act="cambios">Historial de cambios</button></div>`; };
 vista.addEventListener('click', run(async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'cambios') return cambios(); if (a === 'visto') { visto.pon(); b.closest('section').remove(); return; }
   if (a === 'auto') { st = await api('settings', {auto: b.checked}); return; }
   if (a === 'busca') { b.disabled = true; b.textContent = 'Buscando…'; st = await api('actualiza', {}); return ruta(true); }
   if (dirty) await guardar(true); b.disabled = true; if (M) return M.instala().finally(() => { b.disabled = false; });
@@ -90,7 +98,8 @@ const carpeta = () => dialogo(`<h2>Carpeta de Forge</h2><label for="fd">Ruta de 
 // ---------- mazos ----------
 async function mazos() {
   const l = await api('decks');
-  vista.innerHTML = `<div class="page">${novedad()}<div class="row"><h1 class="grow">Mazos</h1><button id="nuevo">Mazo nuevo</button><button class="main" id="imp">Importar mazo</button></div>
+  if (!l.length && !visto.lee()) visto.pon();
+  vista.innerHTML = `<div class="page">${novedad() || estrena()}<div class="row"><h1 class="grow">Mazos</h1><button id="nuevo">Mazo nuevo</button><button class="main" id="imp">Importar mazo</button></div>
   ${l.length ? `<ul class="shelf">${l.map(d => `<li><button data-f="${esc(d.file)}"><span class="art"><span class="ph"><span>${esc(d.commander.join(' y ') || 'Sin comandante')}</span>${pips(d.ci)}</span>${d.set ? `<img loading="lazy" alt="" src="${img(d)}">` : ''}</span><strong>${esc(d.name)}</strong><span class="small ${d.legal ? 'soft' : 'err'}">${d.legal ? `Listo para jugar, bracket aprox. ${d.bracket}` : `${d.total} cartas, por revisar`}</span></button>${d.legal ? `<a class="btn jg" href="#jugar/${encodeURIComponent(d.file)}" aria-label="Jugar con ${esc(d.name)}">Jugar</a>` : ''}</li>`).join('')}</ul>`
     : `<p class="soft" style="margin-top:24px;font-size:19px;max-width:34em">Todavía no hay mazos. Importa uno de Archidekt con su enlace, o pega la lista de Moxfield, TappedOut, MTGO o Arena.</p>`}</div>`;
   $('#imp').onclick = importar; $('#nuevo').onclick = () => { deck = {name: 'Mazo nuevo', file: '', source: '', commander: [], main: {}, side: {}, unknown: []}; dirty = false; location.hash = 'mazo/'; };

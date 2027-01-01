@@ -1,1 +1,1 @@
-Ya puedes crear la mesa desde un móvil Android, sin encender el ordenador: tus amigos la ven en Amigos y entran desde cualquier sitio. Y en Ajustes tienes el historial de cambios.
+Arreglada la instalación de Forge en los Windows que fallaban con «Can't initialize filter» o «bzip2».

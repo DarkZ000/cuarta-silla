@@ -98,11 +98,11 @@ final class Forge {
             finally { percent = -1; try { if (tmp != null) Files.deleteIfExists(tmp); if (un != null) wipe(un); } catch (IOException ignored) { } }
         }, "instalar"); t.setDaemon(true); t.start();
     }
-    static void unpack(Path tar, Path to) throws Exception {
-        Process p;
-        try { p = new ProcessBuilder("tar", "-xjf", tar.toString(), "-C", to.toString()).redirectErrorStream(true).start(); }
-        catch (IOException e) { throw new IOException("Hace falta el programa «tar» para descomprimir Forge."); }
-        String out = new String(p.getInputStream().readAllBytes()); if (p.waitFor() != 0) throw new IOException("No se pudo descomprimir: " + out.lines().limit(2).collect(Collectors.joining(" ")));
+    private void unpack(Path tar, Path to) throws IOException {
+        long n = Math.max(1, Files.size(tar)); percent = 0;
+        try (InputStream in = new FilterInputStream(Files.newInputStream(tar)) {
+            long van; @Override public int read(byte[] b, int o, int l) throws IOException { int r = super.read(b, o, l); if (r > 0) { van += r; percent = (int) Math.min(99, van * 100 / n); } return r; }
+        }) { Paquete.abre(in, to); }
     }
     private static void wipe(Path p) throws IOException {
         if (!Files.exists(p)) return;

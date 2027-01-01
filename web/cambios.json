@@ -1,4 +1,7 @@
 [
+  {"v": "0.10.1", "fecha": "2027-01-01", "resumen": "Arreglada la instalación de Forge en los Windows que fallaban con «Can't initialize filter» o «bzip2».", "cambios": [
+    "Arreglado: Forge ya se instala en los Windows que mostraban «No se pudo descomprimir». El launcher abre el paquete él mismo, sin depender de programas del sistema.",
+    "La barra de progreso avanza también mientras se descomprime."]},
   {"v": "0.10.0", "fecha": "2026-12-27", "resumen": "Ya puedes crear la mesa desde un móvil Android, sin encender el ordenador: tus amigos la ven en Amigos y entran desde cualquier sitio. Y en Ajustes tienes el historial de cambios.", "cambios": [
     "Nuevo: crear una mesa desde la app de Android. La partida corre en el móvil y los demás entran desde el ordenador, la web, otro Android o un iPhone.",
     "Nuevo: la mesa del móvil sigue abierta aunque cambies de app o apagues la pantalla. Un aviso fijo permite volver a ella o cerrarla.",

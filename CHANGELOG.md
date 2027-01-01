@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.10.1 · 01/01/2027
+
+- Arreglado: Forge ya se instala en los Windows que mostraban «No se pudo descomprimir». El launcher abre el paquete él mismo, sin depender de programas del sistema.
+- La barra de progreso avanza también mientras se descomprime.
+
 ## 0.10.0 · 27/12/2026
 
 - Nuevo: crear una mesa desde la app de Android. La partida corre en el móvil y los demás entran desde el ordenador, la web, otro Android o un iPhone.

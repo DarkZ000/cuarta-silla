@@ -25,6 +25,9 @@ public class Pruebas {
         eq("background", Rules.validCommanders(List.of(db.find("Wilson, Refined Grizzly"), db.find("Raised by Giants"))), null);
         eq("doctor", Rules.validCommanders(List.of(db.find("The Tenth Doctor"), db.find("Rose Tyler"))), null);
         eq("pareja mala", Rules.validCommanders(List.of(db.find("Thrasios, Triton Hero"), db.find("Atraxa, Praetors' Voice"))) != null, true);
+        // El paquete de Forge se abre sin el «tar» del sistema, que en algunos Windows no sabe de bzip2
+        byte[] paq = Base64.getDecoder().decode("QlpoOTFBWSZTWWmExNoABqF/jOmYAEBAAf+ABAAEpHJEnkAgAAgAgAgwANlsEpEAAAGg0AA2qgAAAAAACqQppoAaAADTJphad5NLU3KFUQZ64EKqt9m9RoGpjpMmVwWEhHchERFAlOFD4TKa7/spRjVsUCDFAIaaNbKCFcFMKOK1WguwtJh58ygnLopE7AyCqSEAc4spIQBYCQB9klm4wCQRHQxXXUExkPVVstB8Li8yH5I9l78WMG1nEfxdyRThQkGmExNo"); Path pd = Files.createTempDirectory("paquete");
+        Paquete.abre(new java.io.ByteArrayInputStream(paq), pd); eq("paquete", Files.readString(pd.resolve("res/b.txt")), "aaaaab".repeat(500)); paq[paq.length / 2] ^= 4; String pe = ""; try { Paquete.abre(new java.io.ByteArrayInputStream(paq), pd); } catch (java.io.IOException e) { pe = e.getMessage(); } eq("paquete dañado", pe.contains("dañad"), true);
         // Formatos de importación
         String[][] f = {
           {"Moxfield", "1 Atraxa, Praetors' Voice (2X2) 190 *F*\n1 Sol Ring (CMM) 410\n1 Fire // Ice (MH2) 290\n10 Forest (UNF) 239\n\nSIDEBOARD:\n1 Duress (M21) 96"},
@@ -49,7 +52,7 @@ public class Pruebas {
         // Paquete de instalación con los nombres y la estructura de la versión 2.0.16
         Map<String, Object> rel = Json.obj(Json.parse("{\"tag_name\":\"forge-2.0.16\",\"assets\":[{\"name\":\"build.txt\"},{\"name\":\"forge-installer-2.0.16.jar\",\"size\":1},{\"name\":\"forge-installer-2.0.16.tar.bz2\",\"size\":301074823,\"digest\":\"sha256:abc\",\"browser_download_url\":\"https://github.com/Card-Forge/forge/releases/download/forge-2.0.16/forge-installer-2.0.16.tar.bz2\"}]}"));
         eq("elige paquete", Forge.pick(rel).get("file") + "|" + Forge.pick(rel).get("version") + "|" + Forge.pick(rel).get("sha"), "forge-installer-2.0.16.tar.bz2|2.0.16|abc");
-        if (a.length > 1) { Path to = Files.createTempDirectory("inst"); Forge.unpack(Path.of(a[1]), to); eq("descomprime", Forge.valid(to), true);
+        if (a.length > 1) { Path to = Files.createTempDirectory("inst"); Paquete.abre(Files.newInputStream(Path.of(a[1])), to); eq("descomprime", Forge.valid(to), true);
             CardDb z = CardDb.load(to.resolve("res")); eq("lee cardsfolder.zip", z.cards.size(), db.cards.size());
             Forge fo = new Forge(Files.createTempDirectory("casa")); fo.dir = to; eq("versión", fo.version(), "2.0.16");
             eq("sincroniza baneadas", fo.syncBans(r) + "" + fo.syncBans(r), "truefalse"); CardDb z2 = CardDb.load(to.resolve("res")); eq("Forge queda al día", z2.forgeBanned.contains("Griselbrand") + "" + z2.forgeBanned.contains("Black Lotus"), "falsetrue"); }
